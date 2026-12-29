@@ -364,10 +364,22 @@ export class DesertNightGame {
       if (p.vy > 0) p.vy = 0;
     }
 
-    // Collisions with campfire & obstacles
+    // Collisions with campfire & environmental obstacles
     resolveCircleCollision(p, this.fire.x, this.fire.y, this.fire.radius);
     for (const obs of this.world.obstacles) {
-      resolveCircleCollision(p, obs.x, obs.y, obs.radius);
+      const hit = resolveCircleCollision(p, obs.x, obs.y, obs.radius);
+      // Interactive cactus prickle hazard on direct bump (with invulnerability cooldown)
+      if (hit && obs.type === "cactus" && p.invulnTimer <= 0 && p.dashTimer <= 0) {
+        p.hp = Math.max(0, p.hp - 5);
+        p.invulnTimer = 0.55;
+        this.shake = Math.max(this.shake, 3.5);
+        this.hurtFlash = 0.55;
+        this.audio.playPlayerHurt();
+        this.floatingTexts.push(createFloatingText(p.x, p.y - 24, "-5 PRICKLE", "#ff9e7d"));
+        const pushAng = angleBetween(obs.x, obs.y, p.x, p.y);
+        p.vx = Math.cos(pushAng) * 140;
+        p.vy = Math.sin(pushAng) * 140;
+      }
     }
 
     // Walk animation & footprints
@@ -620,7 +632,7 @@ export class DesertNightGame {
         resolveCircleCollision(e, obs.x, obs.y, obs.radius);
       }
 
-      // Enemy attacks player
+      // Enemy attacks player with distinct resource penalties & separation
       if (dist(e.x, e.y, p.x, p.y) < e.radius + p.radius + 2 && e.attackCooldown <= 0 && p.invulnTimer <= 0) {
         p.hp = Math.max(0, p.hp - e.damage);
         p.invulnTimer = CONFIG.player.invulnDuration;
@@ -628,7 +640,23 @@ export class DesertNightGame {
         this.shake = Math.max(this.shake, 9);
         this.hurtFlash = 1;
         this.audio.playPlayerHurt();
-        this.floatingTexts.push(createFloatingText(p.x, p.y - 26, `-${e.damage}`, "#ff6b6b"));
+
+        // Resource penalties per hazard type
+        if (e.type === "snake") {
+          p.thirst = Math.max(0, p.thirst - 6);
+          this.floatingTexts.push(createFloatingText(p.x, p.y - 26, `-${e.damage} VENOM`, "#ff6b6b"));
+        } else if (e.type === "jackal") {
+          p.warmth = Math.max(0, p.warmth - 6);
+          this.floatingTexts.push(createFloatingText(p.x, p.y - 26, `-${e.damage} CHILL`, "#ff6b6b"));
+        } else {
+          this.floatingTexts.push(createFloatingText(p.x, p.y - 26, `-${e.damage}`, "#ff6b6b"));
+        }
+
+        // Separate traveler and enemy to prevent sticking/repeated overlap
+        const sepAng = angleBetween(e.x, e.y, p.x, p.y);
+        p.vx += Math.cos(sepAng) * 165;
+        p.vy += Math.sin(sepAng) * 165;
+        resolveCircleCollision(e, p.x, p.y, p.radius + 4);
       }
 
       // Enemy defeated
