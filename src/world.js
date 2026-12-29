@@ -12,15 +12,41 @@ export function createWorld() {
   const cx = w * 0.5;
   const cy = h * 0.56;
 
-  // Starfield
+  // Starfield with varied warmth & size
   const stars = [];
-  for (let i = 0; i < 85; i++) {
+  const starPalette = ["#fff8e4", "#dce8ff", "#ffe5c4", "#ffffff"];
+  for (let i = 0; i < 120; i++) {
     stars.push({
       x: rand(0, w),
-      y: rand(8, CONFIG.horizonY - 12),
-      r: rand(0.6, 2.0),
+      y: rand(6, CONFIG.horizonY - 6),
+      r: Math.random() < 0.14 ? rand(1.6, 2.4) : rand(0.55, 1.45),
       phase: rand(0, Math.PI * 2),
-      speed: rand(0.8, 2.4),
+      speed: rand(0.6, 2.2),
+      color: starPalette[Math.floor(Math.random() * starPalette.length)],
+    });
+  }
+
+  // Distant mountain silhouette peaks (reused by renderer)
+  const mountains = [];
+  const peakCount = 11;
+  for (let i = 0; i <= peakCount; i++) {
+    const px = (i / peakCount) * w;
+    const isMajor = i % 2 === 1;
+    const py = CONFIG.horizonY - (isMajor ? rand(38, 72) : rand(14, 34));
+    mountains.push({ x: px, y: py });
+  }
+
+  // Wind-blown sand wisps drifting across the desert
+  const windWisps = [];
+  for (let i = 0; i < 14; i++) {
+    windWisps.push({
+      x: rand(0, w),
+      y: rand(CONFIG.horizonY + 28, h - 24),
+      len: rand(70, 175),
+      speed: rand(22, 56),
+      alpha: rand(0.035, 0.095),
+      thickness: rand(1.2, 2.8),
+      phase: rand(0, Math.PI * 2),
     });
   }
 
@@ -73,6 +99,8 @@ export function createWorld() {
     centerX: cx,
     centerY: cy,
     stars,
+    mountains,
+    windWisps,
     ripples,
     obstacles,
     pickups,

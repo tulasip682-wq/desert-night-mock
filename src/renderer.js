@@ -74,8 +74,11 @@ export class Renderer {
     const progress = clamp(state.time / CONFIG.nightDuration, 0, 1);
 
     this._drawSky(ctx, w, state.world, progress, state.time);
+    this._drawMountains(ctx, w, h, state.world.mountains, progress);
     this._drawDunes(ctx, w, h, progress);
     this._drawSandGround(ctx, w, h, state.world);
+    this._drawAtmosphericMist(ctx, w, h, progress, state.time);
+    this._drawWindWisps(ctx, w, state.world.windWisps, state.time);
     this._drawFootprints(ctx, state.world.footprints);
 
     // Firelight warm ground tint
@@ -142,21 +145,14 @@ export class Renderer {
       botColor = lerpColor(CONFIG.colors.midSkyBottom, CONFIG.colors.dawnSkyBottom, t);
     }
 
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, CONFIG.horizonY + 20);
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, CONFIG.horizonY + 24);
     skyGrad.addColorStop(0, topColor);
     skyGrad.addColorStop(1, botColor);
     ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, CONFIG.horizonY + 30);
+    ctx.fillRect(0, 0, w, CONFIG.horizonY + 34);
 
-    // Stars (fade out near dawn)
-    const starAlphaBase = clamp(1 - Math.max(0, progress - 0.65) * 2.5, 0.08, 1);
-    for (const s of world.stars) {
-      const twinkle = 0.55 + 0.45 * Math.sin(time * s.speed + s.phase);
-      ctx.fillStyle = `rgba(255, 248, 228, ${twinkle * starAlphaBase})`;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    this._drawMilkyWay(ctx, w, progress);
+    this._drawStars(ctx, world.stars, progress, time);
 
     // Shooting star
     if (world.shootingStar) {
@@ -171,53 +167,227 @@ export class Renderer {
       ctx.restore();
     }
 
-    // Crescent moon moving slowly across the sky
-    const moonX = lerp(220, w - 220, progress);
-    const moonY = 58 + Math.sin(progress * Math.PI) * -20;
-    const moonR = 24;
+    this._drawMoon(ctx, w, topColor, progress);
+  }
+
+  _drawMilkyWay(ctx, w, progress) {
+    const bandAlpha = clamp(1 - Math.max(0, progress - 0.55) * 2.2, 0.08, 1) * 0.14;
     ctx.save();
-    const glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.6, moonX, moonY, moonR * 3.2);
-    glow.addColorStop(0, "rgba(255, 242, 204, 0.35)");
-    glow.addColorStop(1, "rgba(255, 242, 204, 0)");
-    ctx.fillStyle = glow;
+    ctx.translate(w * 0.52, CONFIG.horizonY * 0.42);
+    ctx.rotate(-0.18);
+    const mwGrad = ctx.createLinearGradient(0, -42, 0, 42);
+    mwGrad.addColorStop(0, "rgba(180, 200, 255, 0)");
+    mwGrad.addColorStop(0.5, `rgba(195, 212, 255, ${bandAlpha})`);
+    mwGrad.addColorStop(1, "rgba(180, 200, 255, 0)");
+    ctx.fillStyle = mwGrad;
+    ctx.fillRect(-w * 0.65, -42, w * 1.3, 84);
+    ctx.restore();
+  }
+
+  _drawStars(ctx, stars, progress, time) {
+    const starAlphaBase = clamp(1 - Math.max(0, progress - 0.65) * 2.5, 0.08, 1);
+    for (const s of stars) {
+      const twinkle = 0.52 + 0.48 * Math.sin(time * s.speed + s.phase);
+      ctx.save();
+      ctx.globalAlpha = twinkle * starAlphaBase;
+      ctx.fillStyle = s.color || "#fff8e4";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle 4-point sparkle on the brightest stars
+      if (s.r > 1.85 && twinkle > 0.78) {
+        const len = s.r * 3.1;
+        ctx.strokeStyle = s.color || "#fff8e4";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(s.x - len, s.y);
+        ctx.lineTo(s.x + len, s.y);
+        ctx.moveTo(s.x, s.y - len);
+        ctx.lineTo(s.x, s.y + len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawMoon(ctx, w, maskColor, progress) {
+    const moonX = lerp(220, w - 220, progress);
+    const moonY = 56 + Math.sin(progress * Math.PI) * -18;
+    const moonR = 25;
+
+    ctx.save();
+    // Wide atmospheric halo
+    const outerHalo = ctx.createRadialGradient(moonX, moonY, moonR * 0.8, moonX, moonY, moonR * 5.2);
+    outerHalo.addColorStop(0, "rgba(255, 244, 210, 0.24)");
+    outerHalo.addColorStop(0.4, "rgba(180, 200, 255, 0.09)");
+    outerHalo.addColorStop(1, "rgba(180, 200, 255, 0)");
+    ctx.fillStyle = outerHalo;
     ctx.beginPath();
-    ctx.arc(moonX, moonY, moonR * 3.2, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, moonR * 5.2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#fff1c7";
+    // Inner bright glow
+    const innerGlow = ctx.createRadialGradient(moonX, moonY, moonR * 0.6, moonX, moonY, moonR * 2.1);
+    innerGlow.addColorStop(0, "rgba(255, 248, 224, 0.42)");
+    innerGlow.addColorStop(1, "rgba(255, 248, 224, 0)");
+    ctx.fillStyle = innerGlow;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Moon disc
+    ctx.fillStyle = "#fff2cb";
     ctx.beginPath();
     ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = topColor;
+    // Subtle crescent shadow cutout
+    ctx.fillStyle = maskColor;
     ctx.beginPath();
-    ctx.arc(moonX + 9, moonY - 5, moonR * 0.86, 0, Math.PI * 2);
+    ctx.arc(moonX + 9.5, moonY - 5.5, moonR * 0.85, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  _drawDunes(ctx, w, h, progress) {
-    // Far ridge
-    ctx.fillStyle = lerpColor("#1c1724", "#473131", progress);
+  _drawMountains(ctx, w, h, mountains, progress) {
+    if (!mountains || mountains.length === 0) return;
+
+    const baseFill = lerpColor("#141222", "#3b2c38", progress);
+    const rimColor = lerpColor("rgba(190, 208, 255, 0.24)", "rgba(255, 205, 165, 0.3)", progress);
+
+    ctx.save();
+    ctx.fillStyle = baseFill;
     ctx.beginPath();
-    ctx.moveTo(0, CONFIG.horizonY + 20);
-    ctx.quadraticCurveTo(w * 0.2, CONFIG.horizonY - 26, w * 0.44, CONFIG.horizonY + 2);
-    ctx.quadraticCurveTo(w * 0.72, CONFIG.horizonY - 34, w, CONFIG.horizonY + 4);
+    ctx.moveTo(0, CONFIG.horizonY + 26);
+    for (const pt of mountains) {
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.lineTo(w, CONFIG.horizonY + 26);
     ctx.lineTo(w, h);
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
 
-    // Near ridge
-    ctx.fillStyle = lerpColor("#281d1c", "#54372d", progress);
+    // Thin moonlit ridge line along distant peaks
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(0, CONFIG.horizonY + 22);
-    ctx.quadraticCurveTo(w * 0.16, CONFIG.horizonY + 6, w * 0.36, CONFIG.horizonY + 18);
-    ctx.quadraticCurveTo(w * 0.65, CONFIG.horizonY - 6, w, CONFIG.horizonY + 20);
+    ctx.moveTo(mountains[0].x, mountains[0].y);
+    for (let i = 1; i < mountains.length; i++) {
+      ctx.lineTo(mountains[i].x, mountains[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawDuneLayer(ctx, w, h, curves, fillColor, rimColor) {
+    ctx.save();
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.moveTo(0, curves.startY);
+    for (const seg of curves.segments) {
+      ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x, seg.y);
+    }
     ctx.lineTo(w, h);
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
+
+    if (rimColor) {
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, curves.startY);
+      for (const seg of curves.segments) {
+        ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x, seg.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawDunes(ctx, w, h, progress) {
+    // Far sculpted dune ridge
+    this._drawDuneLayer(
+      ctx,
+      w,
+      h,
+      {
+        startY: CONFIG.horizonY + 18,
+        segments: [
+          { cx: w * 0.18, cy: CONFIG.horizonY - 26, x: w * 0.42, y: CONFIG.horizonY + 2 },
+          { cx: w * 0.72, cy: CONFIG.horizonY - 30, x: w, y: CONFIG.horizonY + 6 },
+        ],
+      },
+      lerpColor("#1e1825", "#4c3333", progress),
+      lerpColor("rgba(210, 220, 255, 0.16)", "rgba(255, 200, 150, 0.25)", progress)
+    );
+
+    // Mid-distance sweeping dune ridge
+    this._drawDuneLayer(
+      ctx,
+      w,
+      h,
+      {
+        startY: CONFIG.horizonY + 22,
+        segments: [
+          { cx: w * 0.15, cy: CONFIG.horizonY + 4, x: w * 0.35, y: CONFIG.horizonY + 18 },
+          { cx: w * 0.63, cy: CONFIG.horizonY - 6, x: w, y: CONFIG.horizonY + 20 },
+        ],
+      },
+      lerpColor("#2a1e1d", "#5a3a2f", progress),
+      lerpColor("rgba(220, 205, 190, 0.12)", "rgba(255, 195, 140, 0.22)", progress)
+    );
+  }
+
+  _drawAtmosphericMist(ctx, w, h, progress, time) {
+    // Soft horizon haze separating distant mountains from the playable arena
+    const hazeColor = progress > 0.6 ? "rgba(235, 155, 110, 0.12)" : "rgba(155, 175, 230, 0.1)";
+    const hazeGrad = ctx.createLinearGradient(0, CONFIG.horizonY - 26, 0, CONFIG.horizonY + 58);
+    hazeGrad.addColorStop(0, "rgba(0,0,0,0)");
+    hazeGrad.addColorStop(0.5, hazeColor);
+    hazeGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, CONFIG.horizonY - 26, w, 84);
+
+    // Gentle diagonal moonlight shimmer across the upper sand
+    const moonX = lerp(220, w - 220, progress);
+    const shimmerAlpha = 0.045 + Math.sin(time * 0.8) * 0.01;
+    const beamGrad = ctx.createLinearGradient(moonX, 60, moonX, h * 0.72);
+    beamGrad.addColorStop(0, `rgba(255, 245, 210, ${shimmerAlpha})`);
+    beamGrad.addColorStop(1, "rgba(255, 245, 210, 0)");
+    ctx.save();
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(moonX - 30, 60);
+    ctx.lineTo(moonX + 30, 60);
+    ctx.lineTo(moonX + 240, h * 0.72);
+    ctx.lineTo(moonX - 240, h * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawWindWisps(ctx, w, windWisps, time) {
+    if (!windWisps) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const wisp of windWisps) {
+      const x = ((wisp.x + time * wisp.speed) % (w + wisp.len * 2)) - wisp.len;
+      const y = wisp.y + Math.sin(time * 1.4 + wisp.phase) * 4;
+      const g = ctx.createLinearGradient(x, y, x + wisp.len, y);
+      g.addColorStop(0, "rgba(245, 215, 180, 0)");
+      g.addColorStop(0.5, `rgba(245, 215, 180, ${wisp.alpha})`);
+      g.addColorStop(1, "rgba(245, 215, 180, 0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = wisp.thickness;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + wisp.len * 0.5, y - 5, x + wisp.len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   _drawSandGround(ctx, w, h, world) {
