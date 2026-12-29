@@ -264,6 +264,14 @@ export class Renderer {
     ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
     ctx.fill();
 
+    // Subtle lunar crater details
+    ctx.fillStyle = "rgba(210, 190, 145, 0.28)";
+    ctx.beginPath();
+    ctx.arc(moonX - 8, moonY + 4, 4.2, 0, Math.PI * 2);
+    ctx.arc(moonX - 3, moonY - 7, 2.8, 0, Math.PI * 2);
+    ctx.arc(moonX - 10, moonY - 6, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+
     // Subtle crescent shadow cutout
     ctx.fillStyle = maskColor;
     ctx.beginPath();
@@ -633,6 +641,15 @@ export class Renderer {
     ctx.beginPath();
     ctx.ellipse(fire.x, fire.y + 5, 28, 15, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Pulsing warm ember halo on the sand around the stone ring
+    if (fuelRatio > 0.05) {
+      const emberAlpha = (0.14 + 0.06 * Math.sin(time * 7)) * fuelRatio;
+      ctx.fillStyle = `rgba(255, 130, 35, ${emberAlpha})`;
+      ctx.beginPath();
+      ctx.ellipse(fire.x, fire.y + 4, 34, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Stone circle
     for (let i = 0; i < 8; i++) {
