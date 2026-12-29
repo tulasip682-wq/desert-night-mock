@@ -74,7 +74,7 @@ export class Renderer {
     const progress = clamp(state.time / CONFIG.nightDuration, 0, 1);
 
     this._drawSky(ctx, w, state.world, progress, state.time);
-    this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time, state.level);
+    this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time, state.level, progress);
     if (state.level >= 3) {
       this._drawDecoyConstellations(ctx, state.world.decoyConstellations, state.time);
     }
@@ -272,9 +272,10 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawConstellations(ctx, constellations, activeIndex, alignment, time, level = 1) {
+  _drawConstellations(ctx, constellations, activeIndex, alignment, time, level = 1, progress = 0) {
     if (!constellations || constellations.length === 0) return;
     const visScale = level === 3 ? 0.5 : level === 2 ? 0.65 : 1.0; // Partially hidden in Level 3
+    const celestialDrift = lerp(-16, 16, progress); // Gentle night-sky rotation
 
     for (let i = 0; i < constellations.length; i++) {
       const c = constellations[i];
@@ -284,7 +285,7 @@ export class Renderer {
       const starAlpha = (isActive ? 0.6 + (alignment || 0.5) * 0.4 : 0.28) * visScale;
 
       ctx.save();
-      ctx.translate(c.cx, c.cy);
+      ctx.translate(c.cx + celestialDrift, c.cy);
 
       // Connecting star-pattern lines
       ctx.strokeStyle = c.color;
@@ -1031,9 +1032,10 @@ export class Renderer {
     const w = CONFIG.worldWidth;
     const h = CONFIG.worldHeight;
 
-    // Darkness peaks at midnight and lifts toward dawn
+    // Darkness peaks at midnight, lifts toward dawn, and thickens slightly in sandstorms
     const nightCurve = Math.sin(progress * Math.PI);
-    const maxDarkness = lerp(0.56, 0.84, nightCurve);
+    const stormDark = state.sandstorm ? state.sandstorm.intensity * 0.09 : 0;
+    const maxDarkness = clamp(lerp(0.56, 0.84, nightCurve) + stormDark, 0.5, 0.92);
 
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, w, h);
