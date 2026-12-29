@@ -95,14 +95,18 @@ const game = new DesertNightGame(renderer, input, audio, {
           ? "First Crossing Done!"
           : summary.level === 2
           ? "Dunes Conquered!"
-          : "Night Mastered!";
+          : summary.level === 3
+          ? "Veil Pierced!"
+          : "Tempest Survived!";
       endSubtitle.textContent =
         summary.level === 1
           ? "The shifting dunes await ahead."
           : summary.level === 2
           ? "Decoy stars and deeper shadows lie beyond."
-          : "You saw through the veil of decoys and survived the night.";
-      btnNextLevel.classList.toggle("hidden", summary.level >= 3);
+          : summary.level === 3
+          ? "The final tempest gathers on the horizon."
+          : "You completed all four desert nights!";
+      btnNextLevel.classList.toggle("hidden", summary.level >= 4);
       btnEndless.classList.remove("hidden");
     } else if (mode === "gameover") {
       btnNextLevel.classList.add("hidden");

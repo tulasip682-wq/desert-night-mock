@@ -75,7 +75,7 @@ export class Renderer {
 
     this._drawSky(ctx, w, state.world, progress, state.time);
     this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time, state.level);
-    if (state.level === 3) {
+    if (state.level >= 3) {
       this._drawDecoyConstellations(ctx, state.world.decoyConstellations, state.time);
     }
     this._drawMountains(ctx, w, h, state.world.mountains, progress);
@@ -145,9 +145,10 @@ export class Renderer {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // Periodic sandstorm dust haze overlay
+    // Periodic sandstorm dust haze overlay (denser in Level 4)
     if (state.sandstorm && state.sandstorm.intensity > 0.01) {
-      ctx.fillStyle = `rgba(186, 134, 82, ${state.sandstorm.intensity * 0.24})`;
+      const hazeMax = state.level === 4 ? 0.34 : 0.24;
+      ctx.fillStyle = `rgba(186, 134, 82, ${state.sandstorm.intensity * hazeMax})`;
       ctx.fillRect(0, 0, w, h);
     }
 
