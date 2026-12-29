@@ -114,6 +114,14 @@ body {
   background: linear-gradient(90deg, #2589d6, var(--thirst));
 }
 
+.bar-fill.stamina {
+  background: linear-gradient(90deg, #65a30d, #bef264);
+}
+
+.bar-fill.nav {
+  background: linear-gradient(90deg, #7c3aed, #d8b4fe);
+}
+
 .stat-val {
   font-size: 11px;
   font-variant-numeric: tabular-nums;

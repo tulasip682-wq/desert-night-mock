@@ -113,9 +113,13 @@ export class Renderer {
     // Draw glowing enemy eyes on top of darkness so predators remain spooky & readable
     this._drawPredatorEyes(ctx, state.enemies, state.fire, state.time);
 
-    // Star-navigation compass indicator hovering around the desert traveler
+    // Star-navigation compass indicator hovering around the desert traveler (dims when nav supply is low)
     if (state.mode === "playing" && state.navTarget) {
+      const supplyAlpha = state.player.navSupply > 0 ? 0.35 + (state.player.navSupply / 100) * 0.65 : 0.16;
+      ctx.save();
+      ctx.globalAlpha = supplyAlpha;
       this._drawStarNavigation(ctx, state.player, state.navTarget, state.time);
+      ctx.restore();
     }
 
     // Floating feedback text

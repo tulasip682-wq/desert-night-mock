@@ -12,6 +12,8 @@ export function createPlayer(x, y) {
     hp: CONFIG.player.maxHp,
     warmth: CONFIG.player.maxWarmth,
     thirst: CONFIG.player.maxThirst,
+    stamina: CONFIG.player.maxStamina,
+    navSupply: CONFIG.player.maxNavSupply,
     wood: 1,
     torchCooldown: 0,
     torchTimer: 0,

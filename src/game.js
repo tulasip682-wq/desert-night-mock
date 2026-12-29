@@ -250,8 +250,14 @@ export class DesertNightGame {
       p.facing = Math.atan2(move.y, move.x);
     }
 
-    // Dash
-    if (this.input.consumeDash() && p.dashCooldown <= 0 && (move.x !== 0 || move.y !== 0)) {
+    // Dash (requires sufficient stamina)
+    if (
+      this.input.consumeDash() &&
+      p.dashCooldown <= 0 &&
+      p.stamina >= CONFIG.player.dashStaminaCost &&
+      (move.x !== 0 || move.y !== 0)
+    ) {
+      p.stamina = Math.max(0, p.stamina - CONFIG.player.dashStaminaCost);
       p.dashTimer = CONFIG.player.dashDuration;
       p.dashCooldown = CONFIG.player.dashCooldown;
       p.invulnTimer = Math.max(p.invulnTimer, CONFIG.player.dashDuration + 0.08);
@@ -414,6 +420,18 @@ export class DesertNightGame {
 
     p.thirst = Math.max(0, p.thirst - CONFIG.player.thirstDrainPerSec * dt);
 
+    // Stamina: drains slightly while moving, recovers quickly when resting
+    const isMoving = Math.hypot(p.vx, p.vy) > 20;
+    if (isMoving && p.dashTimer <= 0) {
+      p.stamina = Math.max(0, p.stamina - CONFIG.player.staminaDrainMovePerSec * dt);
+    } else if (p.dashTimer <= 0) {
+      const restBonus = inWarmth ? 1.35 : 1.0;
+      p.stamina = Math.min(CONFIG.player.maxStamina, p.stamina + CONFIG.player.staminaGainIdlePerSec * restBonus * dt);
+    }
+
+    // Limited navigation supply gradually depletes over time
+    p.navSupply = Math.max(0, p.navSupply - CONFIG.player.navSupplyDrainPerSec * dt);
+
     if (p.warmth <= 0) {
       p.hp -= CONFIG.player.coldDamagePerSec * dt;
     }
@@ -486,6 +504,7 @@ export class DesertNightGame {
           }
         } else if (item.type === "water") {
           p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 34);
+          p.navSupply = Math.min(CONFIG.player.maxNavSupply, p.navSupply + 12);
           item.life = 0;
           this.score += 20;
           this.audio.playPickupWater();
@@ -615,6 +634,7 @@ export class DesertNightGame {
       this.score += 150;
       p.warmth = Math.min(CONFIG.player.maxWarmth, p.warmth + 18);
       p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 14);
+      p.navSupply = Math.min(CONFIG.player.maxNavSupply, p.navSupply + 45);
       this.audio.playDawn();
       this.floatingTexts.push(createFloatingText(target.x, target.y - 26, `✦ ${target.name} FOUND`, target.color));
       for (let i = 0; i < 18; i++) {
@@ -731,6 +751,8 @@ export class DesertNightGame {
       hp: Math.ceil(this.player.hp),
       warmth: Math.ceil(this.player.warmth),
       thirst: Math.ceil(this.player.thirst),
+      stamina: Math.ceil(this.player.stamina),
+      navSupply: Math.ceil(this.player.navSupply),
       wood: this.player.wood,
       score: Math.floor(this.score),
       time: this.time,
