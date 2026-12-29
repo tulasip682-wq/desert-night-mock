@@ -393,6 +393,29 @@ export class DesertNightGame {
       }
     }
 
+    // Interactive ancient navigation stones (grant starlight boost once per stone)
+    if (this.world.navStones) {
+      for (const stone of this.world.navStones) {
+        if (stone.activated) continue;
+        if (dist(p.x, p.y, stone.x, stone.y) < p.radius + stone.radius + 10) {
+          stone.activated = true;
+          p.navSupply = Math.min(CONFIG.player.maxNavSupply, p.navSupply + 35);
+          p.warmth = Math.min(CONFIG.player.maxWarmth, p.warmth + 20);
+          this.score += 120;
+          this.alignment = 1;
+          this.alignmentState = "aligned";
+          this.audio.playDawn();
+          this.floatingTexts.push(createFloatingText(stone.x, stone.y - 26, "✦ NAV STONE +35", "#9be7ff"));
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2;
+            this.particles.push(
+              createParticle(stone.x, stone.y, Math.cos(a) * rand(35, 90), Math.sin(a) * rand(35, 90), rand(2, 3.8), "#9be7ff", rand(0.4, 0.8))
+            );
+          }
+        }
+      }
+    }
+
     // Check dangerous terrain (quicksand)
     const inQuicksand = this.world.quicksand.some((q) => dist(p.x, p.y, q.x, q.y) < q.radius);
     if (inQuicksand) {

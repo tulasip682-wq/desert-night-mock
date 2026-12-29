@@ -82,6 +82,7 @@ export class Renderer {
     this._drawDunes(ctx, w, h, progress, state.level >= 2 ? state.time : 0);
     this._drawSandGround(ctx, w, h, state.world);
     this._drawQuicksand(ctx, state.world.quicksand, state.time);
+    this._drawNavStones(ctx, state.world.navStones, state.time);
     this._drawAtmosphericMist(ctx, w, h, progress, state.time);
     this._drawWindWisps(ctx, w, state.world.windWisps, state.time);
     this._drawFootprints(ctx, state.world.footprints);
@@ -546,6 +547,43 @@ export class Renderer {
         ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 1.6);
         ctx.stroke();
       }
+      ctx.restore();
+    }
+  }
+
+  _drawNavStones(ctx, navStones, time) {
+    if (!navStones) return;
+    for (const s of navStones) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      // Ground shadow
+      ctx.fillStyle = "rgba(0,0,0,0.42)";
+      ctx.beginPath();
+      ctx.ellipse(3, 8, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stone monolith
+      ctx.fillStyle = s.activated ? "#435361" : "#564f57";
+      ctx.beginPath();
+      ctx.moveTo(-10, 6);
+      ctx.lineTo(-7, -18);
+      ctx.lineTo(0, -24);
+      ctx.lineTo(7, -18);
+      ctx.lineTo(10, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing carved rune
+      ctx.strokeStyle = s.activated ? "rgba(155, 231, 255, 0.3)" : `rgba(155, 231, 255, ${0.45 + pulse * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(-4, -8);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(4, -8);
+      ctx.closePath();
+      ctx.stroke();
       ctx.restore();
     }
   }

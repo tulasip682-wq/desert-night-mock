@@ -193,6 +193,20 @@ export function createWorld() {
     quicksand.push({ x, y, radius, phase: rand(0, Math.PI * 2) });
   }
 
+  // Interactive ancient navigation stones hidden across the arena
+  const navStones = [];
+  let sAttempts = 0;
+  while (navStones.length < 2 && sAttempts < 80) {
+    sAttempts++;
+    const x = rand(120, w - 120);
+    const y = rand(CONFIG.horizonY + 80, h - 80);
+    if (dist(x, y, cx, cy) < 190) continue;
+    if (obstacles.some((o) => dist(x, y, o.x, o.y) < o.radius + 36)) continue;
+    if (quicksand.some((q) => dist(x, y, q.x, q.y) < q.radius + 28)) continue;
+    if (navStones.some((s) => dist(x, y, s.x, s.y) < 160)) continue;
+    navStones.push({ x, y, radius: 18, activated: false });
+  }
+
   // Initial pickups so the player immediately sees goals
   const pickups = [];
   for (let i = 0; i < 4; i++) {
@@ -215,6 +229,7 @@ export function createWorld() {
     ripples,
     obstacles,
     quicksand,
+    navStones,
     pickups,
     footprints: [],
     shootingStar: null,
