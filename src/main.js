@@ -53,6 +53,8 @@ const btnRestartPause = document.getElementById("btn-restart-pause");
 const btnRestart = document.getElementById("btn-restart");
 const btnNextLevel = document.getElementById("btn-next-level");
 const btnEndless = document.getElementById("btn-endless");
+const btnMenuPause = document.getElementById("btn-menu-pause");
+const btnMenuEnd = document.getElementById("btn-menu-end");
 const levelButtons = Array.from(document.querySelectorAll(".lvl-btn"));
 
 function renderLevelSelect() {
@@ -187,6 +189,8 @@ btnRestartPause.addEventListener("click", () => game.start());
 btnRestart.addEventListener("click", () => game.start());
 btnNextLevel.addEventListener("click", () => game.startNextLevel());
 btnEndless.addEventListener("click", () => game.continueEndless());
+btnMenuPause.addEventListener("click", () => game.returnToMenu());
+btnMenuEnd.addEventListener("click", () => game.returnToMenu());
 btnMute.addEventListener("click", () => {
   audio.unlock();
   btnMute.textContent = audio.toggleMute() ? "🔇" : "🔊";

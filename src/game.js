@@ -173,6 +173,12 @@ export class DesertNightGame {
     this.ui.onModeChange(this.mode, this._getSummary());
   }
 
+  returnToMenu() {
+    this.mode = "menu";
+    this.resetWorld();
+    this.ui.onModeChange(this.mode, this._getSummary());
+  }
+
   togglePause() {
     if (this.mode === "playing") {
       this.mode = "paused";
