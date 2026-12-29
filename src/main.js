@@ -48,6 +48,7 @@ const btnMute = document.getElementById("btn-mute");
 const btnResume = document.getElementById("btn-resume");
 const btnRestartPause = document.getElementById("btn-restart-pause");
 const btnRestart = document.getElementById("btn-restart");
+const btnNextLevel = document.getElementById("btn-next-level");
 const btnEndless = document.getElementById("btn-endless");
 
 // Instantiate core modules
@@ -88,11 +89,16 @@ const game = new DesertNightGame(renderer, input, audio, {
     controlsHint.classList.toggle("hidden", mode !== "playing");
 
     if (mode === "victory") {
-      endEyebrow.textContent = "FIRST LIGHT";
-      endTitle.textContent = "Dawn Broke!";
-      endSubtitle.textContent = "You survived the freezing desert night.";
+      endEyebrow.textContent = summary.level === 1 ? "LEVEL 1 COMPLETE" : "LEVEL 2 COMPLETE";
+      endTitle.textContent = summary.level === 1 ? "First Crossing Done!" : "Dawn Broke!";
+      endSubtitle.textContent =
+        summary.level === 1
+          ? "The shifting dunes await ahead."
+          : "You conquered the shifting desert night.";
+      btnNextLevel.classList.toggle("hidden", summary.level !== 1);
       btnEndless.classList.remove("hidden");
     } else if (mode === "gameover") {
+      btnNextLevel.classList.add("hidden");
       endEyebrow.textContent = "CLAIMED BY THE DUNES";
       endTitle.textContent = "Night Fell";
       if (summary.coldDeath) {
@@ -137,6 +143,7 @@ btnPause.addEventListener("click", () => game.togglePause());
 btnResume.addEventListener("click", () => game.togglePause());
 btnRestartPause.addEventListener("click", () => game.start());
 btnRestart.addEventListener("click", () => game.start());
+btnNextLevel.addEventListener("click", () => game.startNextLevel());
 btnEndless.addEventListener("click", () => game.continueEndless());
 btnMute.addEventListener("click", () => {
   audio.unlock();

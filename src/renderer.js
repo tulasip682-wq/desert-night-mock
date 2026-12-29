@@ -74,9 +74,9 @@ export class Renderer {
     const progress = clamp(state.time / CONFIG.nightDuration, 0, 1);
 
     this._drawSky(ctx, w, state.world, progress, state.time);
-    this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time);
+    this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time, state.level);
     this._drawMountains(ctx, w, h, state.world.mountains, progress);
-    this._drawDunes(ctx, w, h, progress);
+    this._drawDunes(ctx, w, h, progress, state.level === 2 ? state.time : 0);
     this._drawSandGround(ctx, w, h, state.world);
     this._drawQuicksand(ctx, state.world.quicksand, state.time);
     this._drawAtmosphericMist(ctx, w, h, progress, state.time);
@@ -268,15 +268,16 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawConstellations(ctx, constellations, activeIndex, alignment, time) {
+  _drawConstellations(ctx, constellations, activeIndex, alignment, time, level = 1) {
     if (!constellations || constellations.length === 0) return;
+    const visScale = level === 2 ? 0.65 : 1.0; // Altered star visibility in Level 2
 
     for (let i = 0; i < constellations.length; i++) {
       const c = constellations[i];
       const isActive = i === activeIndex;
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.8 + i);
-      const lineAlpha = isActive ? 0.25 + (alignment || 0.5) * 0.55 : 0.12;
-      const starAlpha = isActive ? 0.6 + (alignment || 0.5) * 0.4 : 0.28;
+      const lineAlpha = (isActive ? 0.25 + (alignment || 0.5) * 0.55 : 0.12) * visScale;
+      const starAlpha = (isActive ? 0.6 + (alignment || 0.5) * 0.4 : 0.28) * visScale;
 
       ctx.save();
       ctx.translate(c.cx, c.cy);
@@ -373,7 +374,10 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawDunes(ctx, w, h, progress) {
+  _drawDunes(ctx, w, h, progress, shiftTime = 0) {
+    const shiftFar = Math.sin(shiftTime * 0.45) * 18;
+    const shiftMid = Math.cos(shiftTime * 0.65) * 24;
+
     // Far sculpted dune ridge
     this._drawDuneLayer(
       ctx,
@@ -382,8 +386,8 @@ export class Renderer {
       {
         startY: CONFIG.horizonY + 18,
         segments: [
-          { cx: w * 0.18, cy: CONFIG.horizonY - 26, x: w * 0.42, y: CONFIG.horizonY + 2 },
-          { cx: w * 0.72, cy: CONFIG.horizonY - 30, x: w, y: CONFIG.horizonY + 6 },
+          { cx: w * 0.18 + shiftFar, cy: CONFIG.horizonY - 26, x: w * 0.42 + shiftFar * 0.5, y: CONFIG.horizonY + 2 },
+          { cx: w * 0.72 - shiftFar, cy: CONFIG.horizonY - 30, x: w, y: CONFIG.horizonY + 6 },
         ],
       },
       lerpColor("#1e1825", "#4c3333", progress),
@@ -398,8 +402,8 @@ export class Renderer {
       {
         startY: CONFIG.horizonY + 22,
         segments: [
-          { cx: w * 0.15, cy: CONFIG.horizonY + 4, x: w * 0.35, y: CONFIG.horizonY + 18 },
-          { cx: w * 0.63, cy: CONFIG.horizonY - 6, x: w, y: CONFIG.horizonY + 20 },
+          { cx: w * 0.15 + shiftMid, cy: CONFIG.horizonY + 4, x: w * 0.35 + shiftMid * 0.6, y: CONFIG.horizonY + 18 },
+          { cx: w * 0.63 - shiftMid, cy: CONFIG.horizonY - 6, x: w, y: CONFIG.horizonY + 20 },
         ],
       },
       lerpColor("#2a1e1d", "#5a3a2f", progress),

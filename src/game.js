@@ -34,6 +34,7 @@ export class DesertNightGame {
     this.lastTs = 0;
 
     this.bestScore = this._loadBestScore();
+    this.level = 1;
     this.resetWorld();
   }
 
@@ -83,18 +84,34 @@ export class DesertNightGame {
     this.woodTimer = CONFIG.world.woodSpawnInterval;
     this.waterTimer = CONFIG.world.waterSpawnInterval;
     this.berryTimer = CONFIG.world.berrySpawnInterval;
-    this.enemyTimer = 3.5;
+    this.enemyTimer = this.level === 2 ? 2.4 : 3.5;
 
-    // Periodic sandstorm hazard state
-    this.sandstorm = { active: false, timer: 24, duration: 0, dirX: 1, intensity: 0 };
+    // Periodic sandstorm hazard state (earlier in Level 2)
+    this.sandstorm = {
+      active: false,
+      timer: this.level === 2 ? 14 : 24,
+      duration: 0,
+      dirX: 1,
+      intensity: 0,
+    };
 
     this._emitHud();
   }
 
   start() {
     this.audio.unlock();
+    this.level = 1;
     this.resetWorld();
     this.mode = "playing";
+    this.ui.onModeChange(this.mode, this._getSummary());
+  }
+
+  startNextLevel() {
+    this.audio.unlock();
+    this.level = 2;
+    this.resetWorld();
+    this.mode = "playing";
+    this.floatingTexts.push(createFloatingText(this.player.x, this.player.y - 34, "LEVEL 2: SHIFTING DUNES", "#ffd97d"));
     this.ui.onModeChange(this.mode, this._getSummary());
   }
 
@@ -246,7 +263,8 @@ export class DesertNightGame {
   }
 
   _updateCampfire(dt) {
-    this.fire.fuel = Math.max(0, this.fire.fuel - CONFIG.fire.burnRatePerSec * dt);
+    const levelMult = this.level === 2 ? 1.2 : 1.0;
+    this.fire.fuel = Math.max(0, this.fire.fuel - CONFIG.fire.burnRatePerSec * levelMult * dt);
     this._updateCampfireParticles(dt);
   }
 
@@ -478,7 +496,7 @@ export class DesertNightGame {
       p.warmth = Math.max(0, p.warmth - CONFIG.player.warmthDrainColdPerSec * phase.coldMult * dt);
     }
 
-    p.thirst = Math.max(0, p.thirst - CONFIG.player.thirstDrainPerSec * dt);
+    p.thirst = Math.max(0, p.thirst - CONFIG.player.thirstDrainPerSec * (this.level === 2 ? 1.18 : 1.0) * dt);
 
     // Stamina: drains slightly while moving, recovers quickly when resting
     const isMoving = Math.hypot(p.vx, p.vy) > 20;
@@ -738,9 +756,10 @@ export class DesertNightGame {
       this.alignment = 0.65;
       this.alignmentState = "aligned";
 
-      // Level 1 completion: discovering all 3 constellations completes the level!
-      if (!this.endless && this.constellationsFound >= this.world.constellations.length) {
-        this.score += 350;
+      // Level completion: 3 constellations for Level 1, 4 constellations for Level 2
+      const goal = this.level === 2 ? 4 : this.world.constellations.length;
+      if (!this.endless && this.constellationsFound >= goal) {
+        this.score += this.level === 2 ? 600 : 350;
         this._saveBestScore(Math.floor(this.score));
         this.mode = "victory";
         this.audio.playDawn();
@@ -832,6 +851,7 @@ export class DesertNightGame {
 
   _getSummary() {
     return {
+      level: this.level,
       time: this.time,
       score: Math.floor(this.score),
       bestScore: Math.max(this.bestScore, Math.floor(this.score)),
@@ -845,19 +865,21 @@ export class DesertNightGame {
   _emitHud() {
     const progress = clamp(this.time / CONFIG.nightDuration, 0, 1);
     const phase = getPhaseInfo(this.endless ? 1.1 : progress);
+    const goal = this.level === 2 ? 4 : this.world.constellations.length;
     this.ui.onHudUpdate({
+      level: this.level,
       hp: Math.ceil(this.player.hp),
       warmth: Math.ceil(this.player.warmth),
       thirst: Math.ceil(this.player.thirst),
       stamina: Math.ceil(this.player.stamina),
       navSupply: Math.ceil(this.player.navSupply),
       constellationsFound: this.constellationsFound,
-      constellationsGoal: this.world.constellations.length,
+      constellationsGoal: goal,
       wood: this.player.wood,
       score: Math.floor(this.score),
       time: this.time,
       progress: this.endless ? 1 : progress,
-      phaseName: phase.name,
+      phaseName: `LVL ${this.level} · ${phase.name}`,
       endless: this.endless,
     });
   }
