@@ -84,12 +84,12 @@ export class DesertNightGame {
     this.woodTimer = CONFIG.world.woodSpawnInterval;
     this.waterTimer = CONFIG.world.waterSpawnInterval;
     this.berryTimer = CONFIG.world.berrySpawnInterval;
-    this.enemyTimer = this.level === 2 ? 2.4 : 3.5;
+    this.enemyTimer = this.level === 3 ? 1.9 : this.level === 2 ? 2.4 : 3.5;
 
-    // Periodic sandstorm hazard state (earlier in Level 2)
+    // Periodic sandstorm hazard state (earlier in Level 2 & 3)
     this.sandstorm = {
       active: false,
-      timer: this.level === 2 ? 14 : 24,
+      timer: this.level === 3 ? 10 : this.level === 2 ? 14 : 24,
       duration: 0,
       dirX: 1,
       intensity: 0,
@@ -108,10 +108,11 @@ export class DesertNightGame {
 
   startNextLevel() {
     this.audio.unlock();
-    this.level = 2;
+    this.level = Math.min(3, this.level + 1);
     this.resetWorld();
     this.mode = "playing";
-    this.floatingTexts.push(createFloatingText(this.player.x, this.player.y - 34, "LEVEL 2: SHIFTING DUNES", "#ffd97d"));
+    const title = this.level === 2 ? "LEVEL 2: SHIFTING DUNES" : "LEVEL 3: VEIL OF DECOYS";
+    this.floatingTexts.push(createFloatingText(this.player.x, this.player.y - 34, title, "#ffd97d"));
     this.ui.onModeChange(this.mode, this._getSummary());
   }
 
@@ -263,7 +264,7 @@ export class DesertNightGame {
   }
 
   _updateCampfire(dt) {
-    const levelMult = this.level === 2 ? 1.2 : 1.0;
+    const levelMult = this.level === 3 ? 1.38 : this.level === 2 ? 1.2 : 1.0;
     this.fire.fuel = Math.max(0, this.fire.fuel - CONFIG.fire.burnRatePerSec * levelMult * dt);
     this._updateCampfireParticles(dt);
   }
@@ -496,7 +497,8 @@ export class DesertNightGame {
       p.warmth = Math.max(0, p.warmth - CONFIG.player.warmthDrainColdPerSec * phase.coldMult * dt);
     }
 
-    p.thirst = Math.max(0, p.thirst - CONFIG.player.thirstDrainPerSec * (this.level === 2 ? 1.18 : 1.0) * dt);
+    const thirstMult = this.level === 3 ? 1.32 : this.level === 2 ? 1.18 : 1.0;
+    p.thirst = Math.max(0, p.thirst - CONFIG.player.thirstDrainPerSec * thirstMult * dt);
 
     // Stamina: drains slightly while moving, recovers quickly when resting
     const isMoving = Math.hypot(p.vx, p.vy) > 20;
@@ -756,10 +758,10 @@ export class DesertNightGame {
       this.alignment = 0.65;
       this.alignmentState = "aligned";
 
-      // Level completion: 3 constellations for Level 1, 4 constellations for Level 2
-      const goal = this.level === 2 ? 4 : this.world.constellations.length;
+      // Level completion: 3 for Level 1, 4 for Level 2, 5 for Level 3
+      const goal = this.level === 3 ? 5 : this.level === 2 ? 4 : this.world.constellations.length;
       if (!this.endless && this.constellationsFound >= goal) {
-        this.score += this.level === 2 ? 600 : 350;
+        this.score += this.level === 3 ? 900 : this.level === 2 ? 600 : 350;
         this._saveBestScore(Math.floor(this.score));
         this.mode = "victory";
         this.audio.playDawn();
@@ -865,7 +867,7 @@ export class DesertNightGame {
   _emitHud() {
     const progress = clamp(this.time / CONFIG.nightDuration, 0, 1);
     const phase = getPhaseInfo(this.endless ? 1.1 : progress);
-    const goal = this.level === 2 ? 4 : this.world.constellations.length;
+    const goal = this.level === 3 ? 5 : this.level === 2 ? 4 : this.world.constellations.length;
     this.ui.onHudUpdate({
       level: this.level,
       hp: Math.ceil(this.player.hp),

@@ -97,6 +97,40 @@ export function createWorld() {
     },
   ];
 
+  // Misleading decoy star patterns shown in Level 3
+  const decoyConstellations = [
+    {
+      cx: w * 0.41,
+      cy: 86,
+      stars: [
+        { x: -24, y: -12 },
+        { x: 0, y: 10 },
+        { x: 22, y: -8 },
+        { x: 10, y: 18 },
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [1, 3],
+      ],
+    },
+    {
+      cx: w * 0.68,
+      cy: 90,
+      stars: [
+        { x: -20, y: 12 },
+        { x: -4, y: -14 },
+        { x: 14, y: 6 },
+        { x: 28, y: -10 },
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+      ],
+    },
+  ];
+
   // Wind-blown sand wisps drifting across the desert
   const windWisps = [];
   for (let i = 0; i < 14; i++) {
@@ -176,6 +210,7 @@ export function createWorld() {
     stars,
     mountains,
     constellations,
+    decoyConstellations,
     windWisps,
     ripples,
     obstacles,

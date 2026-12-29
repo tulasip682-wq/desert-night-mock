@@ -75,8 +75,11 @@ export class Renderer {
 
     this._drawSky(ctx, w, state.world, progress, state.time);
     this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time, state.level);
+    if (state.level === 3) {
+      this._drawDecoyConstellations(ctx, state.world.decoyConstellations, state.time);
+    }
     this._drawMountains(ctx, w, h, state.world.mountains, progress);
-    this._drawDunes(ctx, w, h, progress, state.level === 2 ? state.time : 0);
+    this._drawDunes(ctx, w, h, progress, state.level >= 2 ? state.time : 0);
     this._drawSandGround(ctx, w, h, state.world);
     this._drawQuicksand(ctx, state.world.quicksand, state.time);
     this._drawAtmosphericMist(ctx, w, h, progress, state.time);
@@ -270,7 +273,7 @@ export class Renderer {
 
   _drawConstellations(ctx, constellations, activeIndex, alignment, time, level = 1) {
     if (!constellations || constellations.length === 0) return;
-    const visScale = level === 2 ? 0.65 : 1.0; // Altered star visibility in Level 2
+    const visScale = level === 3 ? 0.5 : level === 2 ? 0.65 : 1.0; // Partially hidden in Level 3
 
     for (let i = 0; i < constellations.length; i++) {
       const c = constellations[i];
@@ -312,6 +315,36 @@ export class Renderer {
         ctx.textAlign = "center";
         ctx.fillStyle = c.color;
         ctx.fillText(c.name, 0, 38);
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawDecoyConstellations(ctx, decoys, time) {
+    if (!decoys) return;
+    for (let i = 0; i < decoys.length; i++) {
+      const d = decoys[i];
+      const shimmer = 0.18 + 0.12 * Math.sin(time * 2.2 + i * 2);
+      ctx.save();
+      ctx.translate(d.cx, d.cy);
+      ctx.strokeStyle = "#b8b0d4";
+      ctx.globalAlpha = shimmer;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (const [a, b] of d.links) {
+        const sa = d.stars[a];
+        const sb = d.stars[b];
+        ctx.moveTo(sa.x, sa.y);
+        ctx.lineTo(sb.x, sb.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#d9d2f2";
+      for (const s of d.stars) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
