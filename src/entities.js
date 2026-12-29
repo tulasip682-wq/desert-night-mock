@@ -23,6 +23,7 @@ export function createPlayer(x, y) {
     invulnTimer: 0,
     walkPhase: 0,
     stepTimer: 0,
+    cloakSway: 0,
     hitIds: new Set(),
   };
 }

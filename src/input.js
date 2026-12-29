@@ -97,6 +97,10 @@ export class InputHandler {
     return { x, y };
   }
 
+  isWalkModifierHeld() {
+    return this.keys.has("ControlLeft") || this.keys.has("ControlRight") || this.keys.has("KeyC");
+  }
+
   consumeSwing() {
     const v = this._swingQueued;
     this._swingQueued = false;

@@ -80,6 +80,7 @@ export class Renderer {
     this._drawAtmosphericMist(ctx, w, h, progress, state.time);
     this._drawWindWisps(ctx, w, state.world.windWisps, state.time);
     this._drawFootprints(ctx, state.world.footprints);
+    this._drawDestinationMarker(ctx, state.destination, state.time);
 
     // Firelight warm ground tint
     this._drawFireGroundGlow(ctx, state.fire, state.time);
@@ -110,6 +111,11 @@ export class Renderer {
 
     // Draw glowing enemy eyes on top of darkness so predators remain spooky & readable
     this._drawPredatorEyes(ctx, state.enemies, state.fire, state.time);
+
+    // Star-navigation compass indicator hovering around the desert traveler
+    if (state.mode === "playing" && state.navTarget) {
+      this._drawStarNavigation(ctx, state.player, state.navTarget, state.time);
+    }
 
     // Floating feedback text
     this._drawFloatingTexts(ctx, state.floatingTexts);
@@ -418,6 +424,67 @@ export class Renderer {
     }
   }
 
+  _drawDestinationMarker(ctx, destination, time) {
+    if (!destination) return;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
+    const r = 18 + pulse * 10;
+
+    ctx.save();
+    ctx.strokeStyle = destination.color || "#ffd97d";
+    ctx.globalAlpha = 0.25 + (1 - pulse) * 0.35;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(destination.x, destination.y + 4, r, r * 0.52, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner diamond marker
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.moveTo(destination.x, destination.y - 6);
+    ctx.lineTo(destination.x + 6, destination.y + 4);
+    ctx.lineTo(destination.x, destination.y + 12);
+    ctx.lineTo(destination.x - 6, destination.y + 4);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawStarNavigation(ctx, player, target, time) {
+    const dx = target.x - player.x;
+    const dy = target.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 85) return; // Hide when already close to the target
+
+    const ang = Math.atan2(dy, dx);
+    const orbitR = 38 + Math.sin(time * 4) * 2.5;
+    const sx = player.x + Math.cos(ang) * orbitR;
+    const sy = player.y + Math.sin(ang) * orbitR;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(ang);
+
+    // Subtle directional chevron glow
+    ctx.shadowColor = target.color || "#ffe7a3";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = target.color || "#ffe7a3";
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-4, -5);
+    ctx.lineTo(-1, 0);
+    ctx.lineTo(-4, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tiny trailing 4-point star sparkle
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fffaf0";
+    ctx.beginPath();
+    ctx.arc(-6, 0, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   _drawFireGroundGlow(ctx, fire, time) {
     const radius = getFireLightRadius(fire, time);
     if (radius <= 0) return;
@@ -651,6 +718,27 @@ export class Renderer {
     ctx.save();
     ctx.translate(p.x, p.y + bob);
     if (blink) ctx.globalAlpha = 0.55;
+
+    // Striding feet animation
+    const moving = Math.hypot(p.vx, p.vy) > 15;
+    const stride = moving ? Math.sin(p.walkPhase) * 4.5 : 0;
+    ctx.fillStyle = "#2b1c17";
+    ctx.beginPath();
+    ctx.ellipse(-4, 10 + stride * 0.6, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(4, 10 - stride * 0.6, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Trailing billowing desert scarf
+    const sway = Math.sin(p.cloakSway || time * 3) * (moving ? 5.5 : 2.2);
+    const backX = -Math.cos(p.facing) * 14;
+    const backY = -Math.sin(p.facing) * 7;
+    ctx.strokeStyle = "#e8c48d";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.quadraticCurveTo(backX * 0.6, -2 + sway * 0.5, backX, 2 + sway);
+    ctx.stroke();
 
     // Traveler cloak
     ctx.fillStyle = "#a84432";

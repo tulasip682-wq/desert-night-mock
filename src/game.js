@@ -63,6 +63,8 @@ export class DesertNightGame {
     this.enemies = [];
     this.particles = [];
     this.floatingTexts = [];
+    this.navTarget = null;
+    this.destination = null;
 
     this.time = 0;
     this.score = 0;
@@ -166,6 +168,7 @@ export class DesertNightGame {
     this._updateEnemies(dt);
     this._updateParticles(dt);
     this._updateFloatingTexts(dt);
+    this._updateNavTarget();
 
     // Passive survival score
     this.score += dt * 4;
@@ -258,16 +261,46 @@ export class DesertNightGame {
       p.vx = p.dashDirX * CONFIG.player.dashSpeed;
       p.vy = p.dashDirY * CONFIG.player.dashSpeed;
     } else {
-      p.vx = move.x * CONFIG.player.speed;
-      p.vy = move.y * CONFIG.player.speed;
+      const speedMult = this.input.isWalkModifierHeld() ? CONFIG.player.walkSpeedMult : 1;
+      const targetVx = move.x * CONFIG.player.speed * speedMult;
+      const targetVy = move.y * CONFIG.player.speed * speedMult;
+      const rate = move.x !== 0 || move.y !== 0 ? CONFIG.player.accel : CONFIG.player.decel;
+      const dvx = targetVx - p.vx;
+      const dvy = targetVy - p.vy;
+      const dLen = Math.hypot(dvx, dvy);
+      const maxDelta = rate * dt;
+      if (dLen <= maxDelta || dLen === 0) {
+        p.vx = targetVx;
+        p.vy = targetVy;
+      } else {
+        p.vx += (dvx / dLen) * maxDelta;
+        p.vy += (dvy / dLen) * maxDelta;
+      }
     }
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
-    // Keep inside playable arena
-    p.x = clamp(p.x, 34, CONFIG.worldWidth - 34);
-    p.y = clamp(p.y, CONFIG.horizonY + 34, CONFIG.worldHeight - 30);
+    // Keep inside playable arena boundaries and clear outward velocity on contact
+    const b = CONFIG.player.bounds;
+    const minX = b.left;
+    const maxX = CONFIG.worldWidth - b.right;
+    const minY = CONFIG.horizonY + b.top;
+    const maxY = CONFIG.worldHeight - b.bottom;
+    if (p.x < minX) {
+      p.x = minX;
+      if (p.vx < 0) p.vx = 0;
+    } else if (p.x > maxX) {
+      p.x = maxX;
+      if (p.vx > 0) p.vx = 0;
+    }
+    if (p.y < minY) {
+      p.y = minY;
+      if (p.vy < 0) p.vy = 0;
+    } else if (p.y > maxY) {
+      p.y = maxY;
+      if (p.vy > 0) p.vy = 0;
+    }
 
     // Collisions with campfire & obstacles
     resolveCircleCollision(p, this.fire.x, this.fire.y, this.fire.radius);
@@ -277,6 +310,7 @@ export class DesertNightGame {
 
     // Walk animation & footprints
     const speed = Math.hypot(p.vx, p.vy);
+    p.cloakSway += dt * (speed > 20 ? 9.5 : 2.6);
     if (speed > 20) {
       p.walkPhase += dt * 11;
       p.stepTimer -= dt;
@@ -541,6 +575,47 @@ export class DesertNightGame {
       ft.life -= dt;
     }
     this.floatingTexts = this.floatingTexts.filter((ft) => ft.life > 0);
+  }
+
+  _updateNavTarget() {
+    const p = this.player;
+    const findNearest = (type) => {
+      let best = null;
+      let bestD = Infinity;
+      for (const item of this.world.pickups) {
+        if (item.type !== type) continue;
+        const d = dist(p.x, p.y, item.x, item.y);
+        if (d < bestD) {
+          bestD = d;
+          best = item;
+        }
+      }
+      return best;
+    };
+
+    if (p.warmth < 45 || (p.wood >= 2 && this.fire.fuel < 55)) {
+      this.navTarget = { x: this.fire.x, y: this.fire.y, color: "#ffb84d", label: "FIRE" };
+      this.destination = { x: this.fire.x, y: this.fire.y, color: "#ffb84d" };
+      return;
+    }
+    if (p.thirst < 50) {
+      const water = findNearest("water");
+      if (water) {
+        this.navTarget = { x: water.x, y: water.y, color: "#6ad1ff", label: "WATER" };
+        this.destination = { x: water.x, y: water.y, color: "#6ad1ff" };
+        return;
+      }
+    }
+    if (p.wood === 0) {
+      const wood = findNearest("wood");
+      if (wood) {
+        this.navTarget = { x: wood.x, y: wood.y, color: "#e6b88a", label: "WOOD" };
+        this.destination = { x: wood.x, y: wood.y, color: "#e6b88a" };
+        return;
+      }
+    }
+    this.navTarget = { x: this.fire.x, y: this.fire.y, color: "#ffe7a3", label: "CAMP" };
+    this.destination = null;
   }
 
   _triggerGameOver() {

@@ -11,9 +11,18 @@ export const CONFIG = {
   player: {
     radius: 15,
     speed: 225,
+    walkSpeedMult: 0.6,
+    accel: 1450,
+    decel: 1700,
     dashSpeed: 540,
     dashDuration: 0.16,
     dashCooldown: 1.15,
+    bounds: {
+      left: 34,
+      right: 34,
+      top: 34,
+      bottom: 30,
+    },
     maxHp: 100,
     maxWarmth: 100,
     maxThirst: 100,
