@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Desert Night — Survival</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="Desert Night Survival Game"></canvas>
+
+    <!-- Minimal top HUD shown during gameplay -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="stat-bar" title="Health">
+          <span class="stat-icon">❤</span>
+          <div class="bar-track"><div id="bar-hp" class="bar-fill hp"></div></div>
+          <span id="val-hp" class="stat-val">100</span>
+        </div>
+        <div class="stat-bar" title="Warmth">
+          <span class="stat-icon">🔥</span>
+          <div class="bar-track"><div id="bar-warmth" class="bar-fill warmth"></div></div>
+          <span id="val-warmth" class="stat-val">100</span>
+        </div>
+        <div class="stat-bar" title="Thirst">
+          <span class="stat-icon">💧</span>
+          <div class="bar-track"><div id="bar-thirst" class="bar-fill thirst"></div></div>
+          <span id="val-thirst" class="stat-val">100</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="phase-label" class="phase-label">DUSK</div>
+        <div class="dawn-track">
+          <div id="dawn-fill" class="dawn-fill"></div>
+        </div>
+        <div id="clock-label" class="clock-label">00:00 / 03:00</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill" title="Wood carried">
+          <span>🪵</span>
+          <span id="val-wood">0</span>
+        </div>
+        <div class="pill" title="Score">
+          <span>✦</span>
+          <span id="val-score">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Mute / Unmute (M)" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause Game">⏸</button>
+      </div>
+    </div>
+
+    <!-- Bottom control hint -->
+    <div id="controls-hint" class="controls-hint hidden">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>Space</kbd> / Click Torch</span>
+      <span><kbd>Shift</kbd> Dash</span>
+      <span><kbd>E</kbd> Stoke Fire</span>
+    </div>
+
+    <!-- Title Screen Overlay -->
+    <div id="overlay-menu" class="overlay">
+      <div class="card">
+        <div class="eyebrow">2D SURVIVAL</div>
+        <h1>Desert Night</h1>
+        <p class="subtitle">
+          Keep the campfire burning through the freezing dunes.<br />
+          Gather wood, drink oasis dew, and fend off what hunts in the dark.
+        </p>
+        <div class="menu-stats" id="best-score-wrap" hidden>
+          Best Score: <strong id="best-score">0</strong>
+        </div>
+        <button id="btn-start" class="primary-btn">Enter the Night</button>
+        <div class="mini-legend">
+          <span>🪵 Fuel the fire</span>
+          <span>💧 Restore thirst</span>
+          <span>🔥 Repel predators</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="card compact">
+        <h2>Paused</h2>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn">Resume</button>
+          <button id="btn-restart-pause" class="secondary-btn">Restart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Victory Overlay -->
+    <div id="overlay-end" class="overlay hidden">
+      <div class="card">
+        <div id="end-eyebrow" class="eyebrow">CLAIMED BY THE DUNES</div>
+        <h2 id="end-title">Night Fell</h2>
+        <p id="end-subtitle" class="subtitle">The fire died before first light.</p>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="label">Time Survived</span>
+            <strong id="end-time">00:00</strong>
+          </div>
+          <div class="summary-item">
+            <span class="label">Score</span>
+            <strong id="end-score">0</strong>
+          </div>
+          <div class="summary-item">
+            <span class="label">Best</span>
+            <strong id="end-best">0</strong>
+          </div>
+          <div class="summary-item">
+            <span class="label">Foes Repelled</span>
+            <strong id="end-kills">0</strong>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-restart" class="primary-btn">Play Again</button>
+          <button id="btn-endless" class="secondary-btn hidden">Endless Night</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

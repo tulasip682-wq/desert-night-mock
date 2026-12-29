@@ -1,0 +1,139 @@
+import { CONFIG } from "./config.js";
+import { formatTime } from "./utils.js";
+import { SoundManager } from "./audio.js";
+import { InputHandler } from "./input.js";
+import { Renderer } from "./renderer.js";
+import { DesertNightGame } from "./game.js";
+
+// DOM references
+const canvas = document.getElementById("game-canvas");
+const hud = document.getElementById("hud");
+const controlsHint = document.getElementById("controls-hint");
+
+const barHp = document.getElementById("bar-hp");
+const barWarmth = document.getElementById("bar-warmth");
+const barThirst = document.getElementById("bar-thirst");
+const valHp = document.getElementById("val-hp");
+const valWarmth = document.getElementById("val-warmth");
+const valThirst = document.getElementById("val-thirst");
+const valWood = document.getElementById("val-wood");
+const valScore = document.getElementById("val-score");
+const phaseLabel = document.getElementById("phase-label");
+const dawnFill = document.getElementById("dawn-fill");
+const clockLabel = document.getElementById("clock-label");
+
+const overlayMenu = document.getElementById("overlay-menu");
+const overlayPause = document.getElementById("overlay-pause");
+const overlayEnd = document.getElementById("overlay-end");
+
+const bestScoreWrap = document.getElementById("best-score-wrap");
+const bestScoreEl = document.getElementById("best-score");
+
+const endEyebrow = document.getElementById("end-eyebrow");
+const endTitle = document.getElementById("end-title");
+const endSubtitle = document.getElementById("end-subtitle");
+const endTime = document.getElementById("end-time");
+const endScore = document.getElementById("end-score");
+const endBest = document.getElementById("end-best");
+const endKills = document.getElementById("end-kills");
+
+const btnStart = document.getElementById("btn-start");
+const btnPause = document.getElementById("btn-pause");
+const btnMute = document.getElementById("btn-mute");
+const btnResume = document.getElementById("btn-resume");
+const btnRestartPause = document.getElementById("btn-restart-pause");
+const btnRestart = document.getElementById("btn-restart");
+const btnEndless = document.getElementById("btn-endless");
+
+// Instantiate core modules
+const audio = new SoundManager();
+const renderer = new Renderer(canvas);
+const input = new InputHandler(canvas, () => renderer.getWorldTransform());
+
+const game = new DesertNightGame(renderer, input, audio, {
+  onHudUpdate(data) {
+    barHp.style.width = `${data.hp}%`;
+    barWarmth.style.width = `${data.warmth}%`;
+    barThirst.style.width = `${data.thirst}%`;
+    valHp.textContent = String(data.hp);
+    valWarmth.textContent = String(data.warmth);
+    valThirst.textContent = String(data.thirst);
+    valWood.textContent = String(data.wood);
+    valScore.textContent = String(data.score);
+
+    phaseLabel.textContent = data.phaseName;
+    dawnFill.style.width = `${data.progress * 100}%`;
+    clockLabel.textContent = data.endless
+      ? `${formatTime(data.time)} · ENDLESS`
+      : `${formatTime(data.time)} / ${formatTime(CONFIG.nightDuration)}`;
+  },
+
+  onModeChange(mode, summary) {
+    overlayMenu.classList.toggle("hidden", mode !== "menu");
+    overlayPause.classList.toggle("hidden", mode !== "paused");
+    overlayEnd.classList.toggle("hidden", mode !== "gameover" && mode !== "victory");
+
+    const showHud = mode === "playing" || mode === "paused";
+    hud.classList.toggle("hidden", !showHud);
+    controlsHint.classList.toggle("hidden", mode !== "playing");
+
+    if (mode === "victory") {
+      endEyebrow.textContent = "FIRST LIGHT";
+      endTitle.textContent = "Dawn Broke!";
+      endSubtitle.textContent = "You survived the freezing desert night.";
+      btnEndless.classList.remove("hidden");
+    } else if (mode === "gameover") {
+      endEyebrow.textContent = "CLAIMED BY THE DUNES";
+      endTitle.textContent = "Night Fell";
+      if (summary.coldDeath) {
+        endSubtitle.textContent = "The desert cold claimed you away from the fire.";
+      } else if (summary.thirstDeath) {
+        endSubtitle.textContent = "Dehydration took its toll before dawn.";
+      } else if (summary.fireDead) {
+        endSubtitle.textContent = "The campfire died before first light.";
+      } else {
+        endSubtitle.textContent = "The creatures of the dunes overwhelmed you.";
+      }
+      btnEndless.classList.add("hidden");
+    }
+
+    if (mode === "gameover" || mode === "victory") {
+      endTime.textContent = formatTime(summary.time);
+      endScore.textContent = String(summary.score);
+      endBest.textContent = String(summary.bestScore);
+      endKills.textContent = String(summary.kills);
+    }
+
+    if (summary.bestScore > 0) {
+      bestScoreWrap.hidden = false;
+      bestScoreEl.textContent = String(summary.bestScore);
+    }
+  },
+
+  onMuteChange(muted) {
+    btnMute.textContent = muted ? "🔇" : "🔊";
+  },
+});
+
+// Show stored best score on title screen
+if (game.bestScore > 0) {
+  bestScoreWrap.hidden = false;
+  bestScoreEl.textContent = String(game.bestScore);
+}
+
+// UI bindings
+btnStart.addEventListener("click", () => game.start());
+btnPause.addEventListener("click", () => game.togglePause());
+btnResume.addEventListener("click", () => game.togglePause());
+btnRestartPause.addEventListener("click", () => game.start());
+btnRestart.addEventListener("click", () => game.start());
+btnEndless.addEventListener("click", () => game.continueEndless());
+btnMute.addEventListener("click", () => {
+  audio.unlock();
+  btnMute.textContent = audio.toggleMute() ? "🔇" : "🔊";
+});
+
+window.addEventListener("resize", () => renderer.resize());
+
+// Start animation loop
+game.startLoop();

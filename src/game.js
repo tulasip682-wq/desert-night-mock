@@ -1,0 +1,580 @@
+import { CONFIG, getPhaseInfo } from "./config.js";
+import {
+  angleBetween,
+  clamp,
+  dist,
+  normalizeAngle,
+  rand,
+  resolveCircleCollision,
+} from "./utils.js";
+import {
+  createCampfire,
+  createEnemy,
+  createFloatingText,
+  createParticle,
+  createPickup,
+  createPlayer,
+  getFireLightRadius,
+} from "./entities.js";
+import { createWorld, findSafeSpawn, getEnemyEdgeSpawn } from "./world.js";
+
+/**
+ * Core game state machine and simulation loop for Desert Night.
+ */
+export class DesertNightGame {
+  constructor(renderer, input, audio, uiCallbacks) {
+    this.renderer = renderer;
+    this.input = input;
+    this.audio = audio;
+    this.ui = uiCallbacks;
+
+    this.mode = "menu"; // 'menu' | 'playing' | 'paused' | 'gameover' | 'victory'
+    this.endless = false;
+    this.rafId = null;
+    this.lastTs = 0;
+
+    this.bestScore = this._loadBestScore();
+    this.resetWorld();
+  }
+
+  _loadBestScore() {
+    try {
+      return Number(localStorage.getItem(CONFIG.bestScoreKey)) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  _saveBestScore(score) {
+    if (score > this.bestScore) {
+      this.bestScore = score;
+      try {
+        localStorage.setItem(CONFIG.bestScoreKey, String(score));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  resetWorld() {
+    this.world = createWorld();
+    this.fire = createCampfire(this.world.centerX, this.world.centerY);
+    this.player = createPlayer(this.world.centerX - 68, this.world.centerY + 18);
+    this.enemies = [];
+    this.particles = [];
+    this.floatingTexts = [];
+
+    this.time = 0;
+    this.score = 0;
+    this.kills = 0;
+    this.shake = 0;
+    this.hurtFlash = 0;
+    this.endless = false;
+
+    this.woodTimer = CONFIG.world.woodSpawnInterval;
+    this.waterTimer = CONFIG.world.waterSpawnInterval;
+    this.berryTimer = CONFIG.world.berrySpawnInterval;
+    this.enemyTimer = 3.5;
+
+    this._emitHud();
+  }
+
+  start() {
+    this.audio.unlock();
+    this.resetWorld();
+    this.mode = "playing";
+    this.ui.onModeChange(this.mode, this._getSummary());
+  }
+
+  continueEndless() {
+    this.audio.unlock();
+    this.endless = true;
+    this.mode = "playing";
+    this.floatingTexts.push(createFloatingText(this.player.x, this.player.y - 34, "ENDLESS NIGHT", "#ffd97d"));
+    this.ui.onModeChange(this.mode, this._getSummary());
+  }
+
+  togglePause() {
+    if (this.mode === "playing") {
+      this.mode = "paused";
+      this.ui.onModeChange(this.mode, this._getSummary());
+    } else if (this.mode === "paused") {
+      this.mode = "playing";
+      this.lastTs = performance.now();
+      this.ui.onModeChange(this.mode, this._getSummary());
+    }
+  }
+
+  startLoop() {
+    this.lastTs = performance.now();
+    const tick = (ts) => {
+      const rawDt = (ts - this.lastTs) / 1000;
+      this.lastTs = ts;
+      const dt = Math.min(rawDt, 0.05); // clamp dt for tab-switch safety
+
+      if (this.input.consumeMute()) {
+        const muted = this.audio.toggleMute();
+        this.ui.onMuteChange(muted);
+      }
+
+      if (this.input.consumePause()) {
+        this.togglePause();
+      }
+
+      if (this.mode === "playing") {
+        this.update(dt);
+      } else if (this.mode === "menu") {
+        // Gentle living campfire & twinkling sky behind menu
+        this.time += dt * 0.5;
+        this._updateCampfireParticles(dt);
+        this._updateParticles(dt);
+      }
+
+      this.renderer.render(this);
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  stopLoop() {
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+  }
+
+  update(dt) {
+    this.time += dt;
+    this.shake = Math.max(0, this.shake - dt * 28);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.4);
+
+    const progress = clamp(this.time / CONFIG.nightDuration, 0, 1);
+    const phase = getPhaseInfo(this.endless ? 1.1 : progress);
+
+    // Check Dawn victory
+    if (!this.endless && this.time >= CONFIG.nightDuration) {
+      this.score += 500;
+      this._saveBestScore(this.score);
+      this.mode = "victory";
+      this.audio.playDawn();
+      this.ui.onModeChange(this.mode, this._getSummary());
+      return;
+    }
+
+    this._updateShootingStar(dt);
+    this._updateCampfire(dt);
+    this._updatePlayer(dt, phase);
+    this._updateSpawners(dt, phase);
+    this._updatePickups(dt);
+    this._updateEnemies(dt);
+    this._updateParticles(dt);
+    this._updateFloatingTexts(dt);
+
+    // Passive survival score
+    this.score += dt * 4;
+
+    this._emitHud();
+  }
+
+  _updateShootingStar(dt) {
+    const w = this.world;
+    if (w.shootingStar) {
+      w.shootingStar.x += w.shootingStar.vx * dt;
+      w.shootingStar.y += w.shootingStar.vy * dt;
+      w.shootingStar.life -= dt * 1.4;
+      if (w.shootingStar.life <= 0) w.shootingStar = null;
+    } else {
+      w.shootingStarTimer -= dt;
+      if (w.shootingStarTimer <= 0) {
+        w.shootingStar = {
+          x: rand(120, CONFIG.worldWidth - 320),
+          y: rand(18, 70),
+          vx: rand(260, 380),
+          vy: rand(65, 110),
+          life: 1,
+        };
+        w.shootingStarTimer = rand(8, 18);
+      }
+    }
+  }
+
+  _updateCampfire(dt) {
+    this.fire.fuel = Math.max(0, this.fire.fuel - CONFIG.fire.burnRatePerSec * dt);
+    this._updateCampfireParticles(dt);
+  }
+
+  _updateCampfireParticles(dt) {
+    const ratio = clamp(this.fire.fuel / CONFIG.fire.maxFuel, 0, 1);
+    if (ratio <= 0) return;
+
+    this.fire.emberTimer -= dt;
+    if (this.fire.emberTimer <= 0) {
+      this.fire.emberTimer = rand(0.08, 0.22) / Math.max(0.35, ratio);
+      this.particles.push(
+        createParticle(
+          this.fire.x + rand(-10, 10),
+          this.fire.y - rand(6, 18),
+          rand(-18, 18),
+          rand(-55, -28),
+          rand(1.5, 3.2),
+          Math.random() < 0.5 ? CONFIG.colors.ember : CONFIG.colors.emberHot,
+          rand(0.6, 1.3),
+          -8
+        )
+      );
+    }
+  }
+
+  _updatePlayer(dt, phase) {
+    const p = this.player;
+    p.torchCooldown = Math.max(0, p.torchCooldown - dt);
+    p.torchTimer = Math.max(0, p.torchTimer - dt);
+    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    p.dashTimer = Math.max(0, p.dashTimer - dt);
+    p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+    const move = this.input.getMoveVector();
+
+    // Facing direction (pointer aim when active, otherwise movement)
+    if (this.input.pointer.active) {
+      p.facing = angleBetween(p.x, p.y, this.input.pointer.x, this.input.pointer.y);
+    } else if (move.x !== 0 || move.y !== 0) {
+      p.facing = Math.atan2(move.y, move.x);
+    }
+
+    // Dash
+    if (this.input.consumeDash() && p.dashCooldown <= 0 && (move.x !== 0 || move.y !== 0)) {
+      p.dashTimer = CONFIG.player.dashDuration;
+      p.dashCooldown = CONFIG.player.dashCooldown;
+      p.invulnTimer = Math.max(p.invulnTimer, CONFIG.player.dashDuration + 0.08);
+      p.dashDirX = move.x;
+      p.dashDirY = move.y;
+      this.audio.playDash();
+      for (let i = 0; i < 8; i++) {
+        this.particles.push(
+          createParticle(p.x, p.y + 8, rand(-50, 50), rand(-30, 20), rand(2, 4.5), "#c9a27e", rand(0.25, 0.5))
+        );
+      }
+    }
+
+    if (p.dashTimer > 0) {
+      p.vx = p.dashDirX * CONFIG.player.dashSpeed;
+      p.vy = p.dashDirY * CONFIG.player.dashSpeed;
+    } else {
+      p.vx = move.x * CONFIG.player.speed;
+      p.vy = move.y * CONFIG.player.speed;
+    }
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    // Keep inside playable arena
+    p.x = clamp(p.x, 34, CONFIG.worldWidth - 34);
+    p.y = clamp(p.y, CONFIG.horizonY + 34, CONFIG.worldHeight - 30);
+
+    // Collisions with campfire & obstacles
+    resolveCircleCollision(p, this.fire.x, this.fire.y, this.fire.radius);
+    for (const obs of this.world.obstacles) {
+      resolveCircleCollision(p, obs.x, obs.y, obs.radius);
+    }
+
+    // Walk animation & footprints
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed > 20) {
+      p.walkPhase += dt * 11;
+      p.stepTimer -= dt;
+      if (p.stepTimer <= 0) {
+        p.stepTimer = 0.19;
+        this.world.footprints.push({ x: p.x, y: p.y + 11, angle: p.facing, life: 1 });
+        if (this.world.footprints.length > 36) this.world.footprints.shift();
+      }
+    }
+    for (const fp of this.world.footprints) fp.life = Math.max(0, fp.life - dt * 0.18);
+    this.world.footprints = this.world.footprints.filter((fp) => fp.life > 0);
+
+    // Stoke campfire (press E or auto-stoke when very close)
+    const distToFire = dist(p.x, p.y, this.fire.x, this.fire.y);
+    const wantsStoke = this.input.consumeStoke();
+    if (p.wood > 0 && (wantsStoke && distToFire < CONFIG.fire.feedDistance + 30 || distToFire < CONFIG.fire.feedDistance - 12)) {
+      if (this.fire.fuel < CONFIG.fire.maxFuel - 4) {
+        p.wood -= 1;
+        this.fire.fuel = Math.min(CONFIG.fire.maxFuel, this.fire.fuel + CONFIG.fire.woodFuelBonus);
+        this.score += 25;
+        this.audio.playStokeFire();
+        this.floatingTexts.push(createFloatingText(this.fire.x, this.fire.y - 40, "+FUEL", "#ffb84d"));
+        for (let i = 0; i < 14; i++) {
+          this.particles.push(
+            createParticle(
+              this.fire.x + rand(-12, 12),
+              this.fire.y - 10,
+              rand(-55, 55),
+              rand(-120, -40),
+              rand(2, 4),
+              "#ffcf66",
+              rand(0.4, 0.85)
+            )
+          );
+        }
+      }
+    }
+
+    // Torch swing attack
+    if (this.input.consumeSwing() && p.torchCooldown <= 0) {
+      p.torchCooldown = CONFIG.player.torchCooldown;
+      p.torchTimer = CONFIG.player.torchDuration;
+      p.torchAngle = p.facing;
+      p.hitIds.clear();
+      this.audio.playTorchSwing();
+      for (let i = 0; i < 7; i++) {
+        const a = p.facing + rand(-0.6, 0.6);
+        this.particles.push(
+          createParticle(
+            p.x + Math.cos(a) * 26,
+            p.y + Math.sin(a) * 26,
+            Math.cos(a) * rand(80, 150),
+            Math.sin(a) * rand(80, 150),
+            rand(1.8, 3.2),
+            "#ffcb5c",
+            rand(0.2, 0.42)
+          )
+        );
+      }
+    }
+
+    // Apply torch hit arc
+    if (p.torchTimer > 0) {
+      for (const e of this.enemies) {
+        if (p.hitIds.has(e.id)) continue;
+        const d = dist(p.x, p.y, e.x, e.y);
+        if (d <= CONFIG.player.torchRange + e.radius) {
+          const ang = angleBetween(p.x, p.y, e.x, e.y);
+          const diff = Math.abs(normalizeAngle(ang - p.torchAngle));
+          if (diff <= CONFIG.player.torchArc * 0.55) {
+            p.hitIds.add(e.id);
+            e.hp -= CONFIG.player.torchDamage;
+            e.hitFlash = 0.14;
+            e.retreatTimer = e.type === "jackal" ? 1.1 : 0.25;
+            e.vx += Math.cos(ang) * CONFIG.player.torchKnockback;
+            e.vy += Math.sin(ang) * CONFIG.player.torchKnockback;
+            this.shake = Math.max(this.shake, 4.5);
+            this.audio.playEnemyHit();
+            this.floatingTexts.push(createFloatingText(e.x, e.y - 18, `-${CONFIG.player.torchDamage}`, "#ffdf8c"));
+          }
+        }
+      }
+    }
+
+    // Survival stats: warmth, thirst, HP
+    const fireRadius = getFireLightRadius(this.fire, this.time);
+    const inWarmth = fireRadius > 0 && distToFire < fireRadius * 0.85;
+    if (inWarmth) {
+      p.warmth = Math.min(CONFIG.player.maxWarmth, p.warmth + CONFIG.player.warmthGainFirePerSec * dt);
+    } else {
+      p.warmth = Math.max(0, p.warmth - CONFIG.player.warmthDrainColdPerSec * phase.coldMult * dt);
+    }
+
+    p.thirst = Math.max(0, p.thirst - CONFIG.player.thirstDrainPerSec * dt);
+
+    if (p.warmth <= 0) {
+      p.hp -= CONFIG.player.coldDamagePerSec * dt;
+    }
+    if (p.thirst <= 0) {
+      p.hp -= CONFIG.player.thirstDamagePerSec * dt;
+    }
+
+    if (p.hp <= 0) {
+      p.hp = 0;
+      this._triggerGameOver();
+    }
+  }
+
+  _updateSpawners(dt, phase) {
+    // Wood
+    this.woodTimer -= dt;
+    if (this.woodTimer <= 0) {
+      this.woodTimer = CONFIG.world.woodSpawnInterval;
+      const count = this.world.pickups.filter((p) => p.type === "wood").length;
+      if (count < CONFIG.world.maxWoodPickups) {
+        const pos = findSafeSpawn(this.world.centerX, this.world.centerY, this.world.obstacles, 120, 460);
+        if (pos) this.world.pickups.push(createPickup("wood", pos.x, pos.y));
+      }
+    }
+
+    // Water
+    this.waterTimer -= dt;
+    if (this.waterTimer <= 0) {
+      this.waterTimer = CONFIG.world.waterSpawnInterval;
+      const count = this.world.pickups.filter((p) => p.type === "water").length;
+      if (count < CONFIG.world.maxWaterPickups) {
+        const pos = findSafeSpawn(this.world.centerX, this.world.centerY, this.world.obstacles, 140, 480);
+        if (pos) this.world.pickups.push(createPickup("water", pos.x, pos.y));
+      }
+    }
+
+    // Desert berries (heal)
+    this.berryTimer -= dt;
+    if (this.berryTimer <= 0) {
+      this.berryTimer = CONFIG.world.berrySpawnInterval;
+      const count = this.world.pickups.filter((p) => p.type === "berry").length;
+      if (count < CONFIG.world.maxBerryPickups) {
+        const pos = findSafeSpawn(this.world.centerX, this.world.centerY, this.world.obstacles, 160, 460);
+        if (pos) this.world.pickups.push(createPickup("berry", pos.x, pos.y));
+      }
+    }
+
+    // Enemies
+    this.enemyTimer -= dt;
+    if (this.enemyTimer <= 0 && this.enemies.length < 14) {
+      this.enemyTimer = phase.enemyRate + rand(-0.6, 0.9);
+      const pos = getEnemyEdgeSpawn();
+      const type = Math.random() < phase.jackalChance ? "jackal" : "scorpion";
+      this.enemies.push(createEnemy(type, pos.x, pos.y));
+    }
+  }
+
+  _updatePickups(dt) {
+    const p = this.player;
+    for (const item of this.world.pickups) {
+      item.life -= dt;
+      if (dist(p.x, p.y, item.x, item.y) < p.radius + item.radius + 8) {
+        if (item.type === "wood") {
+          if (p.wood < CONFIG.player.maxWood) {
+            p.wood += 1;
+            item.life = 0;
+            this.score += 15;
+            this.audio.playPickupWood();
+            this.floatingTexts.push(createFloatingText(item.x, item.y - 12, "+1 WOOD", "#e6b88a"));
+          }
+        } else if (item.type === "water") {
+          p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 34);
+          item.life = 0;
+          this.score += 20;
+          this.audio.playPickupWater();
+          this.floatingTexts.push(createFloatingText(item.x, item.y - 12, "+WATER", "#73d2ff"));
+        } else if (item.type === "berry") {
+          p.hp = Math.min(CONFIG.player.maxHp, p.hp + 26);
+          p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 10);
+          item.life = 0;
+          this.score += 30;
+          this.audio.playPickupWater();
+          this.floatingTexts.push(createFloatingText(item.x, item.y - 12, "+HP", "#ff8aa8"));
+        }
+      }
+    }
+    this.world.pickups = this.world.pickups.filter((i) => i.life > 0);
+  }
+
+  _updateEnemies(dt) {
+    const p = this.player;
+    const fireR = getFireLightRadius(this.fire, this.time);
+
+    for (const e of this.enemies) {
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+      e.retreatTimer = Math.max(0, e.retreatTimer - dt);
+
+      const angToPlayer = angleBetween(e.x, e.y, p.x, p.y);
+      const distToFire = dist(e.x, e.y, this.fire.x, this.fire.y);
+      let desiredX = Math.cos(angToPlayer) * e.speed;
+      let desiredY = Math.sin(angToPlayer) * e.speed;
+
+      // Shadow jackals hesitate near strong firelight unless retreating
+      if (e.retreatTimer > 0) {
+        const angAway = angleBetween(p.x, p.y, e.x, e.y);
+        desiredX = Math.cos(angAway) * e.speed * 1.1;
+        desiredY = Math.sin(angAway) * e.speed * 1.1;
+      } else if (e.type === "jackal" && fireR > 165 && distToFire < fireR * 0.62) {
+        const angAwayFire = angleBetween(this.fire.x, this.fire.y, e.x, e.y);
+        desiredX = Math.cos(angAwayFire) * e.speed * 0.9;
+        desiredY = Math.sin(angAwayFire) * e.speed * 0.9;
+      }
+
+      e.vx += (desiredX - e.vx) * Math.min(1, dt * 6);
+      e.vy += (desiredY - e.vy) * Math.min(1, dt * 6);
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.facing = Math.atan2(e.vy, e.vx);
+
+      // Obstacles
+      resolveCircleCollision(e, this.fire.x, this.fire.y, this.fire.radius + 4);
+      for (const obs of this.world.obstacles) {
+        resolveCircleCollision(e, obs.x, obs.y, obs.radius);
+      }
+
+      // Enemy attacks player
+      if (dist(e.x, e.y, p.x, p.y) < e.radius + p.radius + 2 && e.attackCooldown <= 0 && p.invulnTimer <= 0) {
+        p.hp = Math.max(0, p.hp - e.damage);
+        p.invulnTimer = CONFIG.player.invulnDuration;
+        e.attackCooldown = CONFIG.enemies[e.type].attackCooldown;
+        this.shake = Math.max(this.shake, 9);
+        this.hurtFlash = 1;
+        this.audio.playPlayerHurt();
+        this.floatingTexts.push(createFloatingText(p.x, p.y - 26, `-${e.damage}`, "#ff6b6b"));
+      }
+
+      // Enemy defeated
+      if (e.hp <= 0) {
+        this.kills += 1;
+        this.score += CONFIG.enemies[e.type].score;
+        this.audio.playEnemyDie();
+        for (let i = 0; i < 10; i++) {
+          this.particles.push(
+            createParticle(e.x, e.y, rand(-90, 90), rand(-90, 90), rand(2.5, 5), "#c47d5a", rand(0.3, 0.65))
+          );
+        }
+      }
+    }
+
+    this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  _updateParticles(dt) {
+    for (const pt of this.particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += pt.gravity * dt;
+      pt.life -= dt;
+    }
+    this.particles = this.particles.filter((pt) => pt.life > 0);
+  }
+
+  _updateFloatingTexts(dt) {
+    for (const ft of this.floatingTexts) {
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+    }
+    this.floatingTexts = this.floatingTexts.filter((ft) => ft.life > 0);
+  }
+
+  _triggerGameOver() {
+    this._saveBestScore(Math.floor(this.score));
+    this.mode = "gameover";
+    this.audio.playGameOver();
+    this.ui.onModeChange(this.mode, this._getSummary());
+  }
+
+  _getSummary() {
+    return {
+      time: this.time,
+      score: Math.floor(this.score),
+      bestScore: Math.max(this.bestScore, Math.floor(this.score)),
+      kills: this.kills,
+      fireDead: this.fire.fuel <= 0,
+      coldDeath: this.player.warmth <= 0,
+      thirstDeath: this.player.thirst <= 0,
+    };
+  }
+
+  _emitHud() {
+    const progress = clamp(this.time / CONFIG.nightDuration, 0, 1);
+    const phase = getPhaseInfo(this.endless ? 1.1 : progress);
+    this.ui.onHudUpdate({
+      hp: Math.ceil(this.player.hp),
+      warmth: Math.ceil(this.player.warmth),
+      thirst: Math.ceil(this.player.thirst),
+      wood: this.player.wood,
+      score: Math.floor(this.score),
+      time: this.time,
+      progress: this.endless ? 1 : progress,
+      phaseName: phase.name,
+      endless: this.endless,
+    });
+  }
+}
