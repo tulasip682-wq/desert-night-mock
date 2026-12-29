@@ -74,6 +74,7 @@ export class Renderer {
     const progress = clamp(state.time / CONFIG.nightDuration, 0, 1);
 
     this._drawSky(ctx, w, state.world, progress, state.time);
+    this._drawConstellations(ctx, state.world.constellations, state.activeConstellationIndex, state.alignment, state.time);
     this._drawMountains(ctx, w, h, state.world.mountains, progress);
     this._drawDunes(ctx, w, h, progress);
     this._drawSandGround(ctx, w, h, state.world);
@@ -254,6 +255,54 @@ export class Renderer {
     ctx.arc(moonX + 9.5, moonY - 5.5, moonR * 0.85, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  _drawConstellations(ctx, constellations, activeIndex, alignment, time) {
+    if (!constellations || constellations.length === 0) return;
+
+    for (let i = 0; i < constellations.length; i++) {
+      const c = constellations[i];
+      const isActive = i === activeIndex;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.8 + i);
+      const lineAlpha = isActive ? 0.25 + (alignment || 0.5) * 0.55 : 0.12;
+      const starAlpha = isActive ? 0.6 + (alignment || 0.5) * 0.4 : 0.28;
+
+      ctx.save();
+      ctx.translate(c.cx, c.cy);
+
+      // Connecting star-pattern lines
+      ctx.strokeStyle = c.color;
+      ctx.globalAlpha = lineAlpha;
+      ctx.lineWidth = isActive ? 1.8 : 1;
+      ctx.beginPath();
+      for (const [a, b] of c.links) {
+        const sa = c.stars[a];
+        const sb = c.stars[b];
+        ctx.moveTo(sa.x, sa.y);
+        ctx.lineTo(sb.x, sb.y);
+      }
+      ctx.stroke();
+
+      // Constellation star nodes
+      ctx.globalAlpha = starAlpha;
+      ctx.fillStyle = c.color;
+      for (const s of c.stars) {
+        const r = isActive ? 2.6 + pulse * 1.1 : 1.6;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle label under active constellation
+      if (isActive) {
+        ctx.globalAlpha = 0.45 + (alignment || 0.5) * 0.4;
+        ctx.font = "600 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = c.color;
+        ctx.fillText(c.name, 0, 38);
+      }
+      ctx.restore();
+    }
   }
 
   _drawMountains(ctx, w, h, mountains, progress) {

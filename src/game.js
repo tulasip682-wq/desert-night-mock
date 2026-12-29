@@ -66,6 +66,13 @@ export class DesertNightGame {
     this.navTarget = null;
     this.destination = null;
 
+    // Constellation navigation state
+    this.activeConstellationIndex = 0;
+    this.constellationsFound = 0;
+    this.alignment = 0.5; // 0 = off-course, 1 = aligned
+    this.alignmentState = "neutral";
+    this.constellationTarget = this._spawnConstellationTarget(0);
+
     this.time = 0;
     this.score = 0;
     this.kills = 0;
@@ -168,6 +175,7 @@ export class DesertNightGame {
     this._updateEnemies(dt);
     this._updateParticles(dt);
     this._updateFloatingTexts(dt);
+    this._updateConstellationNavigation(dt);
     this._updateNavTarget();
 
     // Passive survival score
@@ -577,6 +585,70 @@ export class DesertNightGame {
     this.floatingTexts = this.floatingTexts.filter((ft) => ft.life > 0);
   }
 
+  _spawnConstellationTarget(index) {
+    const c = this.world.constellations[index % this.world.constellations.length];
+    const pos = findSafeSpawn(this.world.centerX, this.world.centerY, this.world.obstacles, 185, 430) || {
+      x: this.world.centerX + 240,
+      y: this.world.centerY + 40,
+    };
+    return {
+      x: pos.x,
+      y: pos.y,
+      radius: 28,
+      name: c.name,
+      color: c.color,
+    };
+  }
+
+  _updateConstellationNavigation(dt) {
+    const target = this.constellationTarget;
+    if (!target) return;
+
+    const p = this.player;
+    const dx = target.x - p.x;
+    const dy = target.y - p.y;
+    const d = Math.hypot(dx, dy);
+
+    // Check discovery
+    if (d <= target.radius + p.radius) {
+      this.constellationsFound += 1;
+      this.score += 150;
+      p.warmth = Math.min(CONFIG.player.maxWarmth, p.warmth + 18);
+      p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 14);
+      this.audio.playDawn();
+      this.floatingTexts.push(createFloatingText(target.x, target.y - 26, `✦ ${target.name} FOUND`, target.color));
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        this.particles.push(
+          createParticle(target.x, target.y, Math.cos(a) * rand(40, 120), Math.sin(a) * rand(40, 120), rand(2, 4.5), target.color, rand(0.5, 1.0))
+        );
+      }
+
+      this.activeConstellationIndex = (this.activeConstellationIndex + 1) % this.world.constellations.length;
+      this.constellationTarget = this._spawnConstellationTarget(this.activeConstellationIndex);
+      this.alignment = 0.65;
+      this.alignmentState = "aligned";
+      return;
+    }
+
+    // Track accurate vs incorrect navigation direction while moving
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed > 25 && d > 0) {
+      const dirDot = (p.vx / speed) * (dx / d) + (p.vy / speed) * (dy / d);
+      if (dirDot > 0.35) {
+        this.alignment = clamp(this.alignment + dt * 0.45, 0, 1);
+        this.alignmentState = "aligned";
+      } else if (dirDot < -0.25) {
+        this.alignment = clamp(this.alignment - dt * 0.42, 0, 1);
+        this.alignmentState = "off";
+      } else {
+        this.alignmentState = "neutral";
+      }
+    } else {
+      this.alignmentState = "neutral";
+    }
+  }
+
   _updateNavTarget() {
     const p = this.player;
     const findNearest = (type) => {
@@ -613,6 +685,21 @@ export class DesertNightGame {
         this.destination = { x: wood.x, y: wood.y, color: "#e6b88a" };
         return;
       }
+    }
+    if (this.constellationTarget) {
+      this.navTarget = {
+        x: this.constellationTarget.x,
+        y: this.constellationTarget.y,
+        color: this.constellationTarget.color,
+        label: this.constellationTarget.name,
+        aligned: this.alignmentState === "aligned",
+      };
+      this.destination = {
+        x: this.constellationTarget.x,
+        y: this.constellationTarget.y,
+        color: this.constellationTarget.color,
+      };
+      return;
     }
     this.navTarget = { x: this.fire.x, y: this.fire.y, color: "#ffe7a3", label: "CAMP" };
     this.destination = null;

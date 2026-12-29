@@ -36,6 +36,67 @@ export function createWorld() {
     mountains.push({ x: px, y: py });
   }
 
+  // Constellations displayed in the sky for star-navigation discovery
+  const constellations = [
+    {
+      name: "NORTH ARROW",
+      color: "#ffe28a",
+      cx: w * 0.28,
+      cy: 64,
+      stars: [
+        { x: -34, y: 12 },
+        { x: -8, y: -2 },
+        { x: 18, y: -16 },
+        { x: 8, y: -2 },
+        { x: 26, y: 4 },
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [2, 4],
+      ],
+    },
+    {
+      name: "OASIS CROSS",
+      color: "#7ad7ff",
+      cx: w * 0.56,
+      cy: 56,
+      stars: [
+        { x: 0, y: -24 },
+        { x: 0, y: 0 },
+        { x: 0, y: 24 },
+        { x: -24, y: 0 },
+        { x: 24, y: 0 },
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [3, 1],
+        [1, 4],
+      ],
+    },
+    {
+      name: "DUNE CROWN",
+      color: "#f7a8d4",
+      cx: w * 0.78,
+      cy: 68,
+      stars: [
+        { x: -32, y: 14 },
+        { x: -16, y: -12 },
+        { x: 0, y: 4 },
+        { x: 16, y: -12 },
+        { x: 32, y: 14 },
+      ],
+      links: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+      ],
+    },
+  ];
+
   // Wind-blown sand wisps drifting across the desert
   const windWisps = [];
   for (let i = 0; i < 14; i++) {
@@ -100,6 +161,7 @@ export function createWorld() {
     centerY: cy,
     stars,
     mountains,
+    constellations,
     windWisps,
     ripples,
     obstacles,
