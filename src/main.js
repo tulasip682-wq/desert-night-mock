@@ -41,6 +41,8 @@ const endTime = document.getElementById("end-time");
 const endScore = document.getElementById("end-score");
 const endBest = document.getElementById("end-best");
 const endKills = document.getElementById("end-kills");
+const endRating = document.getElementById("end-rating");
+const endResources = document.getElementById("end-resources");
 
 const btnStart = document.getElementById("btn-start");
 const btnPause = document.getElementById("btn-pause");
@@ -142,6 +144,8 @@ const game = new DesertNightGame(renderer, input, audio, {
       endScore.textContent = String(summary.score);
       endBest.textContent = String(summary.bestScore);
       endKills.textContent = String(summary.kills);
+      endRating.textContent = summary.rating || "B";
+      endResources.textContent = String(summary.resourcesCollected || 0);
     }
 
     if (summary.bestScore > 0) {

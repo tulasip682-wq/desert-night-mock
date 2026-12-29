@@ -114,6 +114,9 @@ export class DesertNightGame {
     this.time = 0;
     this.score = 0;
     this.kills = 0;
+    this.resourcesCollected = 0;
+    this.hitsTaken = 0;
+    this.alignedTime = 0;
     this.shake = 0;
     this.hurtFlash = 0;
     this.endless = false;
@@ -247,8 +250,9 @@ export class DesertNightGame {
     this._updateConstellationNavigation(dt);
     this._updateNavTarget();
 
-    // Passive survival score
-    this.score += dt * 4;
+    // Passive survival score scaled by level difficulty
+    const scoreMult = this.level === 4 ? 1.8 : this.level === 3 ? 1.5 : this.level === 2 ? 1.25 : 1.0;
+    this.score += dt * 4 * scoreMult;
 
     this._emitHud();
   }
@@ -438,6 +442,7 @@ export class DesertNightGame {
       // Interactive cactus prickle hazard on direct bump (with invulnerability cooldown)
       if (hit && obs.type === "cactus" && p.invulnTimer <= 0 && p.dashTimer <= 0) {
         p.hp = Math.max(0, p.hp - 5);
+        this.hitsTaken += 1;
         p.invulnTimer = 0.55;
         this.shake = Math.max(this.shake, 3.5);
         this.hurtFlash = 0.55;
@@ -632,6 +637,7 @@ export class DesertNightGame {
           if (p.wood < CONFIG.player.maxWood) {
             p.wood += 1;
             item.life = 0;
+            this.resourcesCollected += 1;
             this.score += 15;
             this.audio.playPickupWood();
             this.floatingTexts.push(createFloatingText(item.x, item.y - 12, "+1 WOOD", "#e6b88a"));
@@ -640,6 +646,7 @@ export class DesertNightGame {
           p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 34);
           p.navSupply = Math.min(CONFIG.player.maxNavSupply, p.navSupply + 12);
           item.life = 0;
+          this.resourcesCollected += 1;
           this.score += 20;
           this.audio.playPickupWater();
           this.floatingTexts.push(createFloatingText(item.x, item.y - 12, "+WATER", "#73d2ff"));
@@ -647,6 +654,7 @@ export class DesertNightGame {
           p.hp = Math.min(CONFIG.player.maxHp, p.hp + 26);
           p.thirst = Math.min(CONFIG.player.maxThirst, p.thirst + 10);
           item.life = 0;
+          this.resourcesCollected += 1;
           this.score += 30;
           this.audio.playPickupWater();
           this.floatingTexts.push(createFloatingText(item.x, item.y - 12, "+HP", "#ff8aa8"));
@@ -703,6 +711,7 @@ export class DesertNightGame {
       // Enemy attacks player with distinct resource penalties & separation
       if (dist(e.x, e.y, p.x, p.y) < e.radius + p.radius + 2 && e.attackCooldown <= 0 && p.invulnTimer <= 0) {
         p.hp = Math.max(0, p.hp - e.damage);
+        this.hitsTaken += 1;
         p.invulnTimer = CONFIG.player.invulnDuration;
         e.attackCooldown = CONFIG.enemies[e.type].attackCooldown;
         this.shake = Math.max(this.shake, 9);
@@ -825,6 +834,8 @@ export class DesertNightGame {
       const dirDot = (p.vx / speed) * (dx / d) + (p.vy / speed) * (dy / d);
       if (dirDot > 0.35) {
         this.alignment = clamp(this.alignment + dt * 0.45, 0, 1);
+        this.alignedTime += dt;
+        this.score += dt * 6; // Navigation accuracy bonus
         this.alignmentState = "aligned";
       } else if (dirDot < -0.25) {
         this.alignment = clamp(this.alignment - dt * 0.42, 0, 1);
@@ -900,13 +911,27 @@ export class DesertNightGame {
     this.ui.onModeChange(this.mode, this._getSummary());
   }
 
+  _computeRating() {
+    const accuracyBonus = this.time > 5 ? this.alignedTime / this.time : 0;
+    const avoidsBonus = this.hitsTaken === 0 ? 2 : this.hitsTaken <= 2 ? 1 : 0;
+    const pts = (this.mode === "victory" ? 3 : 0) + avoidsBonus + (accuracyBonus > 0.35 ? 1 : 0) + (this.score >= 1000 ? 1 : 0);
+    if (pts >= 6) return "S";
+    if (pts >= 4) return "A";
+    if (pts >= 2) return "B";
+    return "C";
+  }
+
   _getSummary() {
+    const avoidanceBonus = this.hitsTaken === 0 && this.mode === "victory" ? 250 : 0;
+    const finalScore = Math.floor(this.score + avoidanceBonus);
     return {
       level: this.level,
       time: this.time,
-      score: Math.floor(this.score),
-      bestScore: Math.max(this.bestScore, Math.floor(this.score)),
+      score: finalScore,
+      bestScore: Math.max(this.bestScore, finalScore),
       kills: this.kills,
+      resourcesCollected: this.resourcesCollected,
+      rating: this._computeRating(),
       fireDead: this.fire.fuel <= 0,
       coldDeath: this.player.warmth <= 0,
       thirstDeath: this.player.thirst <= 0,
