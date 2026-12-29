@@ -26,6 +26,7 @@ const valScore = document.getElementById("val-score");
 const phaseLabel = document.getElementById("phase-label");
 const dawnFill = document.getElementById("dawn-fill");
 const clockLabel = document.getElementById("clock-label");
+const navLabel = document.getElementById("nav-label");
 
 const overlayMenu = document.getElementById("overlay-menu");
 const overlayPause = document.getElementById("overlay-pause");
@@ -92,6 +93,7 @@ const game = new DesertNightGame(renderer, input, audio, {
     clockLabel.textContent = data.endless
       ? `${formatTime(data.time)} · ENDLESS`
       : `${formatTime(data.time)} / ${formatTime(CONFIG.nightDuration)}`;
+    navLabel.textContent = `🧭 ${data.navHint}`;
   },
 
   onModeChange(mode, summary) {

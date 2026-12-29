@@ -171,6 +171,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.nav-label {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #ffe3a8;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
 .hud-right {
   display: flex;
   align-items: center;

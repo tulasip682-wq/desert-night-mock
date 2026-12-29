@@ -942,6 +942,13 @@ export class DesertNightGame {
     const progress = clamp(this.time / CONFIG.nightDuration, 0, 1);
     const phase = getPhaseInfo(this.endless ? 1.1 : progress);
     const goal = this.level === 4 ? 6 : this.level === 3 ? 5 : this.level === 2 ? 4 : this.world.constellations.length;
+    let navHint = "Follow the stars";
+    if (this.navTarget) {
+      const ang = Math.atan2(this.navTarget.y - this.player.y, this.navTarget.x - this.player.x);
+      const dirs = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+      const idx = Math.round(((ang + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8;
+      navHint = `${dirs[idx]} → ${this.navTarget.label}`;
+    }
     this.ui.onHudUpdate({
       level: this.level,
       hp: Math.ceil(this.player.hp),
@@ -956,6 +963,7 @@ export class DesertNightGame {
       time: this.time,
       progress: this.endless ? 1 : progress,
       phaseName: `LVL ${this.level} · ${phase.name}`,
+      navHint,
       endless: this.endless,
     });
   }
