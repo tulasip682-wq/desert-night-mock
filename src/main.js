@@ -50,6 +50,19 @@ const btnRestartPause = document.getElementById("btn-restart-pause");
 const btnRestart = document.getElementById("btn-restart");
 const btnNextLevel = document.getElementById("btn-next-level");
 const btnEndless = document.getElementById("btn-endless");
+const levelButtons = Array.from(document.querySelectorAll(".lvl-btn"));
+
+function renderLevelSelect() {
+  for (const btn of levelButtons) {
+    const lvl = Number(btn.dataset.level);
+    const unlocked = lvl <= game.unlockedLevel;
+    const completed = game.completedLevels.has(lvl);
+    btn.disabled = !unlocked;
+    btn.classList.toggle("active", lvl === game.level);
+    btn.classList.toggle("completed", completed);
+    btn.textContent = !unlocked ? `🔒 ${lvl}` : completed ? `✓ ${lvl}` : `${lvl}`;
+  }
+}
 
 // Instantiate core modules
 const audio = new SoundManager();
@@ -135,6 +148,7 @@ const game = new DesertNightGame(renderer, input, audio, {
       bestScoreWrap.hidden = false;
       bestScoreEl.textContent = String(summary.bestScore);
     }
+    renderLevelSelect();
   },
 
   onMuteChange(muted) {
@@ -142,10 +156,21 @@ const game = new DesertNightGame(renderer, input, audio, {
   },
 });
 
-// Show stored best score on title screen
+// Show stored best score & unlocked levels on title screen
 if (game.bestScore > 0) {
   bestScoreWrap.hidden = false;
   bestScoreEl.textContent = String(game.bestScore);
+}
+renderLevelSelect();
+
+for (const btn of levelButtons) {
+  btn.addEventListener("click", () => {
+    const lvl = Number(btn.dataset.level);
+    if (lvl <= game.unlockedLevel) {
+      game.level = lvl;
+      renderLevelSelect();
+    }
+  });
 }
 
 // UI bindings

@@ -98,8 +98,9 @@ export const CONFIG = {
     },
   },
 
-  // Storage key
+  // Storage keys
   bestScoreKey: "desert_night_best_score_v1",
+  progressKey: "desert_night_progress_v1",
 
   // Palette
   colors: {

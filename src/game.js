@@ -34,8 +34,45 @@ export class DesertNightGame {
     this.lastTs = 0;
 
     this.bestScore = this._loadBestScore();
+    const progress = this._loadProgress();
+    this.unlockedLevel = progress.unlockedLevel;
+    this.completedLevels = new Set(progress.completedLevels);
     this.level = 1;
     this.resetWorld();
+  }
+
+  _loadProgress() {
+    try {
+      const raw = localStorage.getItem(CONFIG.progressKey);
+      if (!raw) return { unlockedLevel: 1, completedLevels: [] };
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedLevel: clamp(Number(parsed.unlockedLevel) || 1, 1, 4),
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+      };
+    } catch {
+      return { unlockedLevel: 1, completedLevels: [] };
+    }
+  }
+
+  _saveProgress() {
+    try {
+      localStorage.setItem(
+        CONFIG.progressKey,
+        JSON.stringify({
+          unlockedLevel: this.unlockedLevel,
+          completedLevels: Array.from(this.completedLevels),
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  _markLevelComplete(lvl) {
+    this.completedLevels.add(lvl);
+    this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(4, lvl + 1));
+    this._saveProgress();
   }
 
   _loadBestScore() {
@@ -98,26 +135,31 @@ export class DesertNightGame {
     this._emitHud();
   }
 
-  start() {
+  startLevel(lvl) {
+    const target = clamp(Number(lvl) || 1, 1, 4);
+    if (target > this.unlockedLevel) return;
     this.audio.unlock();
-    this.level = 1;
+    this.level = target;
     this.resetWorld();
     this.mode = "playing";
     this.ui.onModeChange(this.mode, this._getSummary());
   }
 
+  start() {
+    this.startLevel(this.level);
+  }
+
   startNextLevel() {
-    this.audio.unlock();
-    this.level = Math.min(4, this.level + 1);
-    this.resetWorld();
-    this.mode = "playing";
+    if (this.level >= 4) return;
+    const next = this.level + 1;
+    if (next > this.unlockedLevel) return;
+    this.startLevel(next);
     const titles = {
       2: "LEVEL 2: SHIFTING DUNES",
       3: "LEVEL 3: VEIL OF DECOYS",
       4: "LEVEL 4: TEMPEST FINALE",
     };
     this.floatingTexts.push(createFloatingText(this.player.x, this.player.y - 34, titles[this.level] || "NEXT LEVEL", "#ffd97d"));
-    this.ui.onModeChange(this.mode, this._getSummary());
   }
 
   continueEndless() {
@@ -186,6 +228,7 @@ export class DesertNightGame {
     if (!this.endless && this.time >= CONFIG.nightDuration) {
       this.score += 500;
       this._saveBestScore(this.score);
+      this._markLevelComplete(this.level);
       this.mode = "victory";
       this.audio.playDawn();
       this.ui.onModeChange(this.mode, this._getSummary());
@@ -768,6 +811,7 @@ export class DesertNightGame {
       if (!this.endless && this.constellationsFound >= goal) {
         this.score += this.level === 4 ? 1400 : this.level === 3 ? 900 : this.level === 2 ? 600 : 350;
         this._saveBestScore(Math.floor(this.score));
+        this._markLevelComplete(this.level);
         this.mode = "victory";
         this.audio.playDawn();
         this.ui.onModeChange(this.mode, this._getSummary());
