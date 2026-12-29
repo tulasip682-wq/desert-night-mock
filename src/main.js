@@ -21,6 +21,7 @@ const valThirst = document.getElementById("val-thirst");
 const valStamina = document.getElementById("val-stamina");
 const valNav = document.getElementById("val-nav");
 const valWood = document.getElementById("val-wood");
+const valConstellations = document.getElementById("val-constellations");
 const valScore = document.getElementById("val-score");
 const phaseLabel = document.getElementById("phase-label");
 const dawnFill = document.getElementById("dawn-fill");
@@ -67,6 +68,7 @@ const game = new DesertNightGame(renderer, input, audio, {
     valStamina.textContent = String(data.stamina);
     valNav.textContent = String(data.navSupply);
     valWood.textContent = String(data.wood);
+    valConstellations.textContent = `${data.constellationsFound}/${data.constellationsGoal}`;
     valScore.textContent = String(data.score);
 
     phaseLabel.textContent = data.phaseName;

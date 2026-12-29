@@ -737,6 +737,15 @@ export class DesertNightGame {
       this.constellationTarget = this._spawnConstellationTarget(this.activeConstellationIndex);
       this.alignment = 0.65;
       this.alignmentState = "aligned";
+
+      // Level 1 completion: discovering all 3 constellations completes the level!
+      if (!this.endless && this.constellationsFound >= this.world.constellations.length) {
+        this.score += 350;
+        this._saveBestScore(Math.floor(this.score));
+        this.mode = "victory";
+        this.audio.playDawn();
+        this.ui.onModeChange(this.mode, this._getSummary());
+      }
       return;
     }
 
@@ -842,6 +851,8 @@ export class DesertNightGame {
       thirst: Math.ceil(this.player.thirst),
       stamina: Math.ceil(this.player.stamina),
       navSupply: Math.ceil(this.player.navSupply),
+      constellationsFound: this.constellationsFound,
+      constellationsGoal: this.world.constellations.length,
       wood: this.player.wood,
       score: Math.floor(this.score),
       time: this.time,
