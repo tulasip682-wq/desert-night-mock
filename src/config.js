@@ -88,6 +88,14 @@ export const CONFIG = {
       attackCooldown: 1.15,
       score: 75,
     },
+    snake: {
+      radius: 11,
+      hp: 30,
+      speed: 122,
+      damage: 12,
+      attackCooldown: 0.9,
+      score: 55,
+    },
   },
 
   // Storage key

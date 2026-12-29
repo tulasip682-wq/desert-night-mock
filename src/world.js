@@ -145,6 +145,20 @@ export function createWorld() {
     });
   }
 
+  // Dangerous terrain: swirling quicksand patches away from the campfire
+  const quicksand = [];
+  let qAttempts = 0;
+  while (quicksand.length < 3 && qAttempts < 80) {
+    qAttempts++;
+    const x = rand(120, w - 120);
+    const y = rand(CONFIG.horizonY + 80, h - 75);
+    const radius = rand(38, 52);
+    if (dist(x, y, cx, cy) < 175) continue;
+    if (obstacles.some((o) => dist(x, y, o.x, o.y) < radius + o.radius + 14)) continue;
+    if (quicksand.some((q) => dist(x, y, q.x, q.y) < radius + q.radius + 60)) continue;
+    quicksand.push({ x, y, radius, phase: rand(0, Math.PI * 2) });
+  }
+
   // Initial pickups so the player immediately sees goals
   const pickups = [];
   for (let i = 0; i < 4; i++) {
@@ -165,6 +179,7 @@ export function createWorld() {
     windWisps,
     ripples,
     obstacles,
+    quicksand,
     pickups,
     footprints: [],
     shootingStar: null,

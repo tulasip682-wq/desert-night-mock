@@ -78,6 +78,7 @@ export class Renderer {
     this._drawMountains(ctx, w, h, state.world.mountains, progress);
     this._drawDunes(ctx, w, h, progress);
     this._drawSandGround(ctx, w, h, state.world);
+    this._drawQuicksand(ctx, state.world.quicksand, state.time);
     this._drawAtmosphericMist(ctx, w, h, progress, state.time);
     this._drawWindWisps(ctx, w, state.world.windWisps, state.time);
     this._drawFootprints(ctx, state.world.footprints);
@@ -138,6 +139,12 @@ export class Renderer {
     // Subtle hurt flash
     if (state.hurtFlash > 0) {
       ctx.fillStyle = `rgba(220, 50, 50, ${state.hurtFlash * 0.35})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // Periodic sandstorm dust haze overlay
+    if (state.sandstorm && state.sandstorm.intensity > 0.01) {
+      ctx.fillStyle = `rgba(186, 134, 82, ${state.sandstorm.intensity * 0.24})`;
       ctx.fillRect(0, 0, w, h);
     }
 
@@ -465,6 +472,34 @@ export class Renderer {
       ctx.moveTo(r.x, r.y);
       ctx.quadraticCurveTo(r.x + r.width * 0.5, r.y - r.curve, r.x + r.width, r.y);
       ctx.stroke();
+    }
+  }
+
+  _drawQuicksand(ctx, quicksand, time) {
+    if (!quicksand) return;
+    for (const q of quicksand) {
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      const grad = ctx.createRadialGradient(0, 0, q.radius * 0.1, 0, 0, q.radius);
+      grad.addColorStop(0, "rgba(24, 15, 11, 0.72)");
+      grad.addColorStop(0.65, "rgba(62, 42, 28, 0.5)");
+      grad.addColorStop(1, "rgba(62, 42, 28, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, q.radius, q.radius * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Slowly rotating concentric swirl rings
+      ctx.strokeStyle = "rgba(195, 145, 95, 0.22)";
+      ctx.lineWidth = 1.6;
+      const swirl = (time * 1.1 + q.phase) % 1;
+      for (let i = 0; i < 2; i++) {
+        const r = q.radius * (0.28 + ((swirl + i * 0.5) % 1) * 0.6);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 1.6);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
@@ -879,6 +914,32 @@ export class Renderer {
       ctx.moveTo(8, 3);
       ctx.lineTo(15, 7 - wiggle);
       ctx.stroke();
+    } else if (e.type === "snake") {
+      // Sidewinder serpentine body
+      ctx.strokeStyle = e.hitFlash > 0 ? "#ffffff" : "#9a8248";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-16, wiggle * 1.4);
+      ctx.quadraticCurveTo(-8, -8 - wiggle, 0, 0);
+      ctx.quadraticCurveTo(8, 8 + wiggle, 12, -2);
+      ctx.stroke();
+
+      // Snake head
+      ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : "#bfa256";
+      ctx.beginPath();
+      ctx.ellipse(13, -2, 5, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny forked tongue flicker
+      if (Math.sin(time * 14 + e.wobble) > 0.5) {
+        ctx.strokeStyle = "#e85d5d";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(17, -2);
+        ctx.lineTo(22, -2);
+        ctx.stroke();
+      }
     } else {
       // Shadow Jackal
       ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : "#1c1826";

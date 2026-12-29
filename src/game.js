@@ -85,6 +85,9 @@ export class DesertNightGame {
     this.berryTimer = CONFIG.world.berrySpawnInterval;
     this.enemyTimer = 3.5;
 
+    // Periodic sandstorm hazard state
+    this.sandstorm = { active: false, timer: 24, duration: 0, dirX: 1, intensity: 0 };
+
     this._emitHud();
   }
 
@@ -168,6 +171,7 @@ export class DesertNightGame {
     }
 
     this._updateShootingStar(dt);
+    this._updateSandstorm(dt);
     this._updateCampfire(dt);
     this._updatePlayer(dt, phase);
     this._updateSpawners(dt, phase);
@@ -202,6 +206,41 @@ export class DesertNightGame {
           life: 1,
         };
         w.shootingStarTimer = rand(8, 18);
+      }
+    }
+  }
+
+  _updateSandstorm(dt) {
+    const ss = this.sandstorm;
+    if (ss.active) {
+      ss.duration -= dt;
+      ss.intensity = Math.min(1, ss.intensity + dt * 0.9);
+      // Spawn swirling sand particles during storm
+      if (Math.random() < 0.75) {
+        this.particles.push(
+          createParticle(
+            ss.dirX > 0 ? -10 : CONFIG.worldWidth + 10,
+            rand(CONFIG.horizonY, CONFIG.worldHeight),
+            ss.dirX * rand(280, 440),
+            rand(-25, 35),
+            rand(1.8, 3.8),
+            "#d9b082",
+            rand(0.9, 1.8)
+          )
+        );
+      }
+      if (ss.duration <= 0) {
+        ss.active = false;
+        ss.timer = rand(28, 42);
+      }
+    } else {
+      ss.intensity = Math.max(0, ss.intensity - dt * 0.7);
+      ss.timer -= dt;
+      if (ss.timer <= 0) {
+        ss.active = true;
+        ss.duration = rand(6.5, 9.5);
+        ss.dirX = Math.random() < 0.5 ? 1 : -1;
+        this.floatingTexts.push(createFloatingText(this.world.centerX, CONFIG.horizonY + 60, "SANDSTORM!", "#e8c08e"));
       }
     }
   }
@@ -271,11 +310,18 @@ export class DesertNightGame {
       }
     }
 
+    // Check dangerous terrain (quicksand)
+    const inQuicksand = this.world.quicksand.some((q) => dist(p.x, p.y, q.x, q.y) < q.radius);
+    if (inQuicksand) {
+      p.stamina = Math.max(0, p.stamina - 10 * dt);
+    }
+
     if (p.dashTimer > 0) {
       p.vx = p.dashDirX * CONFIG.player.dashSpeed;
       p.vy = p.dashDirY * CONFIG.player.dashSpeed;
     } else {
-      const speedMult = this.input.isWalkModifierHeld() ? CONFIG.player.walkSpeedMult : 1;
+      let speedMult = this.input.isWalkModifierHeld() ? CONFIG.player.walkSpeedMult : 1;
+      if (inQuicksand) speedMult *= 0.52;
       const targetVx = move.x * CONFIG.player.speed * speedMult;
       const targetVy = move.y * CONFIG.player.speed * speedMult;
       const rate = move.x !== 0 || move.y !== 0 ? CONFIG.player.accel : CONFIG.player.decel;
@@ -292,7 +338,9 @@ export class DesertNightGame {
       }
     }
 
-    p.x += p.vx * dt;
+    // Sandstorm wind push
+    const windPush = this.sandstorm.intensity * this.sandstorm.dirX * 52;
+    p.x += (p.vx + windPush) * dt;
     p.y += p.vy * dt;
 
     // Keep inside playable arena boundaries and clear outward velocity on contact
@@ -484,7 +532,13 @@ export class DesertNightGame {
     if (this.enemyTimer <= 0 && this.enemies.length < 14) {
       this.enemyTimer = phase.enemyRate + rand(-0.6, 0.9);
       const pos = getEnemyEdgeSpawn();
-      const type = Math.random() < phase.jackalChance ? "jackal" : "scorpion";
+      const roll = Math.random();
+      const type =
+        roll < phase.jackalChance
+          ? "jackal"
+          : roll < phase.jackalChance + 0.28
+          ? "snake"
+          : "scorpion";
       this.enemies.push(createEnemy(type, pos.x, pos.y));
     }
   }
@@ -535,6 +589,13 @@ export class DesertNightGame {
       const distToFire = dist(e.x, e.y, this.fire.x, this.fire.y);
       let desiredX = Math.cos(angToPlayer) * e.speed;
       let desiredY = Math.sin(angToPlayer) * e.speed;
+
+      // Sidewinder snake sinusoidal slither perpendicular to heading
+      if (e.type === "snake") {
+        const slither = Math.sin(this.time * 8 + e.wobble) * e.speed * 0.72;
+        desiredX += -Math.sin(angToPlayer) * slither;
+        desiredY += Math.cos(angToPlayer) * slither;
+      }
 
       // Shadow jackals hesitate near strong firelight unless retreating
       if (e.retreatTimer > 0) {
