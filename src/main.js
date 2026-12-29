@@ -108,7 +108,7 @@ const game = new DesertNightGame(renderer, input, audio, {
     controlsHint.classList.toggle("hidden", mode !== "playing");
 
     if (mode === "victory") {
-      endEyebrow.textContent = `LEVEL ${summary.level} COMPLETE`;
+      endEyebrow.textContent = summary.level >= 7 ? "THE LAST STAR · FINAL VICTORY" : `LEVEL ${summary.level} COMPLETE`;
       endTitle.textContent =
         summary.level === 1
           ? "First Crossing Done!"
@@ -120,12 +120,14 @@ const game = new DesertNightGame(renderer, input, audio, {
           ? "Tempest Survived!"
           : summary.level === 5
           ? "Ruins Cleared!"
-          : "Oasis Conquered!";
+          : summary.level === 6
+          ? "Oasis Conquered!"
+          : "Journey Complete!";
       endSubtitle.textContent =
-        summary.level < 6
+        summary.level < 7
           ? "A harder desert night awaits ahead."
-          : "You completed all six desert nights!";
-      btnNextLevel.classList.toggle("hidden", summary.level >= 6);
+          : "You followed the Last Star through all seven desert nights!";
+      btnNextLevel.classList.toggle("hidden", summary.level >= 7);
       btnEndless.classList.remove("hidden");
     } else if (mode === "gameover") {
       btnNextLevel.classList.add("hidden");

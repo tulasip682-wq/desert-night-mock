@@ -47,7 +47,7 @@ export class DesertNightGame {
       if (!raw) return { unlockedLevel: 1, completedLevels: [] };
       const parsed = JSON.parse(raw);
       return {
-        unlockedLevel: clamp(Number(parsed.unlockedLevel) || 1, 1, 6),
+        unlockedLevel: clamp(Number(parsed.unlockedLevel) || 1, 1, 7),
         completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
       };
     } catch {
@@ -71,7 +71,7 @@ export class DesertNightGame {
 
   _markLevelComplete(lvl) {
     this.completedLevels.add(lvl);
-    this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(6, lvl + 1));
+    this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(7, lvl + 1));
     this._saveProgress();
   }
 
@@ -139,7 +139,7 @@ export class DesertNightGame {
   }
 
   startLevel(lvl) {
-    const target = clamp(Number(lvl) || 1, 1, 6);
+    const target = clamp(Number(lvl) || 1, 1, 7);
     if (target > this.unlockedLevel) return;
     this.audio.unlock();
     this.level = target;
@@ -153,7 +153,7 @@ export class DesertNightGame {
   }
 
   startNextLevel() {
-    if (this.level >= 6) return;
+    if (this.level >= 7) return;
     const next = this.level + 1;
     if (next > this.unlockedLevel) return;
     this.startLevel(next);
@@ -163,6 +163,7 @@ export class DesertNightGame {
       4: "LEVEL 4: TEMPEST FINALE",
       5: "LEVEL 5: ANCIENT RUIN",
       6: "LEVEL 6: PREDATOR OASIS",
+      7: "LEVEL 7: THE LAST STAR",
     };
     this.floatingTexts.push(createFloatingText(this.player.x, this.player.y - 34, titles[this.level] || "NEXT LEVEL", "#ffd97d"));
   }
@@ -323,11 +324,11 @@ export class DesertNightGame {
   }
 
   _getLevelGoal() {
-    return this.level === 6 ? 8 : this.level === 5 ? 7 : this.level === 4 ? 6 : this.level === 3 ? 5 : this.level === 2 ? 4 : this.world.constellations.length;
+    return this.level >= 7 ? 9 : this.level === 6 ? 8 : this.level === 5 ? 7 : this.level === 4 ? 6 : this.level === 3 ? 5 : this.level === 2 ? 4 : this.world.constellations.length;
   }
 
   _updateCampfire(dt) {
-    const levelMult = this.level >= 6 ? 1.7 : this.level === 5 ? 1.6 : this.level === 4 ? 1.55 : this.level === 3 ? 1.38 : this.level === 2 ? 1.2 : 1.0;
+    const levelMult = this.level >= 7 ? 1.85 : this.level === 6 ? 1.7 : this.level === 5 ? 1.6 : this.level === 4 ? 1.55 : this.level === 3 ? 1.38 : this.level === 2 ? 1.2 : 1.0;
     this.fire.fuel = Math.max(0, this.fire.fuel - CONFIG.fire.burnRatePerSec * levelMult * dt);
     this._updateCampfireParticles(dt);
   }
@@ -830,7 +831,7 @@ export class DesertNightGame {
       // Level completion: 3..8 constellations across Levels 1..6
       const goal = this._getLevelGoal();
       if (!this.endless && this.constellationsFound >= goal) {
-        const bonuses = { 1: 350, 2: 600, 3: 900, 4: 1400, 5: 1800, 6: 2400 };
+        const bonuses = { 1: 350, 2: 600, 3: 900, 4: 1400, 5: 1800, 6: 2400, 7: 3200 };
         this.score += bonuses[this.level] || 350;
         this._saveBestScore(Math.floor(this.score));
         this._markLevelComplete(this.level);
